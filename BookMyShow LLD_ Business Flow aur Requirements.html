@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BookMyShow LLD: Business Flow aur Requirements</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<h1>BookMyShow LLD: Business Flow aur Requirements</h1>
+<p class="sub">Low Level Design · Interview notes · C++</p>
+<p class="lead">Ek online platform hai jahan user apne <b>city</b> mein chal rahi <b>movie</b> dhoondhta hai, kisi <b>theatre</b> ka <b>show</b> chunta hai, <b>seats</b> select karta hai, <b>payment</b> karta hai, aur <b>booking confirm</b> ho jati hai. Interview mein sabse important baat: <b>do log same seat ek saath book na kar paayein.</b></p>
+
+<h2>1. Business Flow (user ki journey)</h2>
+<figure class="fig"><svg viewBox="0 0 760 270" role="img" aria-label="BookMyShow user journey from login to payment, with success and failure outcomes">
+<rect class="c" x="8" y="10" width="118" height="46" rx="8"/><text x="67" y="37" text-anchor="middle">User login</text>
+<rect class="b" x="156" y="10" width="118" height="46" rx="8"/><text x="215" y="37" text-anchor="middle">City select</text>
+<rect class="b" x="304" y="10" width="118" height="46" rx="8"/><text x="363" y="37" text-anchor="middle">Date select</text>
+<rect class="b" x="452" y="10" width="118" height="46" rx="8"/><text x="511" y="31" text-anchor="middle">Movie select</text><text class="s" x="511" y="46" text-anchor="middle">movies ki list</text>
+<rect class="b" x="600" y="10" width="118" height="46" rx="8"/><text x="659" y="31" text-anchor="middle">Theatre select</text><text class="s" x="659" y="46" text-anchor="middle">theatres ki list</text>
+<path class="l" d="M126 33H156M274 33H304M422 33H452M570 33H600"/>
+<path class="l" d="M659 56V83H67V110"/>
+<rect class="b" x="8" y="110" width="118" height="46" rx="8"/><text x="67" y="131" text-anchor="middle">Show select</text><text class="s" x="67" y="146" text-anchor="middle">timings</text>
+<rect class="b" x="156" y="110" width="118" height="46" rx="8"/><text x="215" y="131" text-anchor="middle">Seat layout</text><text class="s" x="215" y="146" text-anchor="middle">status dikhta hai</text>
+<rect class="b" x="304" y="110" width="118" height="46" rx="8"/><text x="363" y="137" text-anchor="middle">Seats select</text>
+<rect class="k" x="452" y="110" width="118" height="46" rx="8"/><text x="511" y="131" text-anchor="middle">Seats LOCK</text><text class="s" x="511" y="146" text-anchor="middle">temporary hold</text>
+<rect class="c" x="600" y="110" width="118" height="46" rx="8"/><text x="659" y="137" text-anchor="middle">Payment</text>
+<path class="l" d="M126 133H156M274 133H304M422 133H452M570 133H600"/>
+<path class="l" d="M659 156V183H511V210"/><text class="s" x="585" y="177" text-anchor="middle">Success</text>
+<path class="bad" d="M659 156V210"/><text class="s badt" x="672" y="190">Failed</text>
+<rect class="st" x="452" y="210" width="118" height="46" rx="8"/><text x="511" y="231" text-anchor="middle">Seats BOOKED</text><text class="s" x="511" y="246" text-anchor="middle">Booking create</text>
+<rect class="b" x="600" y="210" width="118" height="46" rx="8"/><text x="659" y="231" text-anchor="middle">Seats release</text><text class="s" x="659" y="246" text-anchor="middle">wapas AVAILABLE</text>
+</svg><figcaption>Blue = user/payment · grey = steps · amber = seat lock · green = booking done · red dashed = failure.</figcaption></figure>
+
+<h2>2. Functional Requirements</h2>
+<ol>
+<li>User city aur date ke hisaab se movies search kar sake.</li>
+<li>Movie select karne par uske theatres dikhein.</li>
+<li>Theatre select karne par us movie ke shows dikhein.</li>
+<li>Har show ke liye seat layout aur har seat ka status dikhe.</li>
+<li>User ek ya zyada seats select kar sake.</li>
+<li>Selected seats payment ke dauraan temporarily lock hon.</li>
+<li>Payment success hone par booking confirm ho.</li>
+<li>Payment fail hone par seats release ho jaayein.</li>
+<li>User apni bookings dekh sake.</li>
+<li>Admin theatre, screen, seats aur shows add/manage kar sake.</li>
+</ol>
+
+<h2>3. Non-Functional Requirements</h2>
+<ul>
+<li><b>Concurrency:</b> Do users ek hi seat ek saath book na kar paayein.</li>
+<li><b>Consistency:</b> Ek seat ek time pe sirf ek booking mein ho.</li>
+<li><b>Deadlock-free:</b> Multiple seats lock karte waqt deadlock na ho (isliye seat IDs sort karke lock karte hain).</li>
+<li><b>Extensible:</b> Naya seat category, naya city, naya payment method easily add ho sake.</li>
+</ul>
+
+<h2>4. Entities kaise nikaalein (Noun Trick)</h2>
+<p>Requirement padho aur <b>nouns</b> pakdo, wahi entities hain.</p>
+<div class="tw"><table>
+<tr><th>Noun in requirement</th><th>Entity</th><th>Kaam</th></tr>
+<tr><td>user login karta hai</td><td><b>User</b></td><td>Booking karne wala</td></tr>
+<tr><td>movie dhoondhta hai</td><td><b>Movie</b></td><td>Film ki detail</td></tr>
+<tr><td>theatre chunta hai</td><td><b>Theatre</b></td><td>Ek city mein, uske andar screens</td></tr>
+<tr><td>theatre ke andar hall</td><td><b>Screen</b></td><td>Seats ka layout, shows hold karta hai</td></tr>
+<tr><td>show timing</td><td><b>Show</b></td><td>Movie + Screen + Date + Time, seat status yahin rehta hai</td></tr>
+<tr><td>seat select</td><td><b>Seat</b></td><td>ID + category (Silver/Gold/Platinum)</td></tr>
+<tr><td>booking confirm</td><td><b>Booking</b></td><td>User + Show + Seats + Payment</td></tr>
+<tr><td>payment</td><td><b>Payment</b></td><td>Status: Success / Failed</td></tr>
+</table></div>
+<figure class="fig"><svg viewBox="0 0 760 270" role="img" aria-label="Entity relationships: Theatre, Screen, Show, Movie, Seat, Booking, User, Payment">
+<rect class="b" x="8" y="10" width="118" height="46" rx="8"/><text x="67" y="37" text-anchor="middle">Theatre</text>
+<rect class="b" x="156" y="10" width="118" height="46" rx="8"/><text x="215" y="37" text-anchor="middle">Screen</text>
+<rect class="b" x="304" y="10" width="118" height="46" rx="8"/><text x="363" y="37" text-anchor="middle">Show</text>
+<rect class="b" x="452" y="10" width="118" height="46" rx="8"/><text x="511" y="37" text-anchor="middle">Movie</text>
+<path class="l" d="M126 33H156M274 33H304M422 33H452"/>
+<rect class="st" x="156" y="110" width="118" height="46" rx="8"/><text x="215" y="131" text-anchor="middle">Seat</text><text class="s" x="215" y="146" text-anchor="middle">layout per screen</text>
+<path class="l" d="M215 56V110"/>
+<rect class="st" x="304" y="110" width="118" height="46" rx="8"/><text x="363" y="131" text-anchor="middle">Seat status map</text><text class="s" x="363" y="146" text-anchor="middle">per show</text>
+<path class="l" d="M363 56V110"/>
+<rect class="c" x="8" y="200" width="118" height="46" rx="8"/><text x="67" y="227" text-anchor="middle">User</text>
+<rect class="k" x="304" y="200" width="118" height="46" rx="8"/><text x="363" y="221" text-anchor="middle">Booking</text><text class="s" x="363" y="236" text-anchor="middle">Show + Seats</text>
+<rect class="c" x="600" y="200" width="118" height="46" rx="8"/><text x="659" y="227" text-anchor="middle">Payment</text>
+<path class="l" d="M126 223H304M422 223H600"/>
+<path class="ld" d="M363 200V156"/>
+</svg><figcaption>Yaad rakho: Theatre → Screen → Show → (Movie + Seat status).</figcaption></figure>
+
+<h2>5. Flows (verbs se nikaalo)</h2>
+<div class="tw"><table>
+<tr><th>Flow (verb)</th><th>Method</th></tr>
+<tr><td>Search movies</td><td><code>getMovies(city, date)</code></td></tr>
+<tr><td>Select theatre</td><td><code>getTheatres(city, movie, date)</code></td></tr>
+<tr><td>Select show</td><td><code>getShows(movie, date, theatre)</code></td></tr>
+<tr><td>Seat selection + Lock seat</td><td><code>lockSeats(seatIds)</code></td></tr>
+<tr><td>Payment</td><td><code>Payment(status)</code></td></tr>
+<tr><td>Confirm booking</td><td><code>confirmSeats()</code> + Booking create</td></tr>
+</table></div>
+<figure class="fig"><svg viewBox="0 0 760 400" role="img" aria-label="Sequence diagram of booking: lock seats, payment, confirm seats">
+<rect class="c" x="35" y="8" width="120" height="36" rx="8"/><text x="95" y="31" text-anchor="middle">User</text>
+<rect class="b" x="225" y="8" width="120" height="36" rx="8"/><text x="285" y="31" text-anchor="middle">BookingService</text>
+<rect class="st" x="415" y="8" width="120" height="36" rx="8"/><text x="475" y="31" text-anchor="middle">Show</text>
+<rect class="c" x="605" y="8" width="120" height="36" rx="8"/><text x="665" y="31" text-anchor="middle">Payment</text>
+<path class="life" d="M95 44V385M285 44V385M475 44V385M665 44V385"/>
+<path class="l" d="M95 90H285"/><text class="s" x="190" y="82" text-anchor="middle">1 book(user, show, seats)</text>
+<path class="l" d="M285 135H475"/><text class="s" x="380" y="127" text-anchor="middle">2 lockSeats(sorted ids)</text>
+<path class="ld" d="M475 180H285"/><text class="s" x="380" y="172" text-anchor="middle">3 true / false (Seat unavailable)</text>
+<path class="l" d="M285 225H665"/><text class="s" x="560" y="217" text-anchor="middle">4 pay</text>
+<path class="ld" d="M665 270H285"/><text class="s" x="560" y="262" text-anchor="middle">5 SUCCESS / FAILED</text>
+<path class="l" d="M285 315H475"/><text class="s" x="380" y="307" text-anchor="middle">6 confirmSeats (ya releaseSeats)</text>
+<path class="ld" d="M285 360H95"/><text class="s" x="190" y="352" text-anchor="middle">7 Booking created</text>
+</svg><figcaption>Lock pehle, payment baad mein, confirm sabse last.</figcaption></figure>
+
+<h2>6. Core Features (interview ke asli points)</h2>
+<h3>Seat Locking (sabse important)</h3>
+<p>Payment se pehle seat hold hoti hai, taaki doosra user use na le.</p>
+<h3>Double Booking Prevention</h3>
+<p>Lock lene ke baad status check hota hai: sirf <code>AVAILABLE</code> seat hi lock hogi.</p>
+<h3>Concurrency Handling</h3>
+<p>Har seat ka apna mutex hota hai. Seat IDs ko sort karke lock lete hain taaki deadlock na ho.</p>
+<pre>User A: seats [3, 1, 2]  → sorted → 1, 2, 3
+User B: seats [2, 3, 1]  → sorted → 1, 2, 3   (same order, no deadlock)</pre>
+<h3>Show Management</h3>
+<p>Screen ke andar date-wise shows store hote hain.</p>
+<h3>Layout per Screen</h3>
+<p>Har screen ka apna seat layout hota hai.</p>
+
+<h2>7. Seat ka State Machine</h2>
+<figure class="fig"><svg viewBox="0 0 760 130" role="img" aria-label="Seat state machine: AVAILABLE to LOCKED to BOOKED, with LOCKED returning to AVAILABLE on failure or timeout">
+<rect class="b" x="20" y="10" width="130" height="46" rx="8"/><text x="85" y="37" text-anchor="middle">AVAILABLE</text>
+<rect class="k" x="315" y="10" width="130" height="46" rx="8"/><text x="380" y="37" text-anchor="middle">LOCKED</text>
+<rect class="st" x="610" y="10" width="130" height="46" rx="8"/><text x="675" y="37" text-anchor="middle">BOOKED</text>
+<path class="l" d="M150 33H315"/><text class="s" x="232" y="25" text-anchor="middle">lock</text>
+<path class="l" d="M445 33H610"/><text class="s" x="527" y="25" text-anchor="middle">payment success</text>
+<path class="ld" d="M380 56V100H85V56"/><text class="s" x="232" y="92" text-anchor="middle">payment fail / timeout</text>
+</svg><figcaption>Sirf AVAILABLE seat hi LOCKED ho sakti hai.</figcaption></figure>
+
+<h2>Final Architecture</h2>
+<figure class="fig"><svg viewBox="0 0 760 260" role="img" aria-label="Layered architecture: search phase and booking phase through controllers, services and entities">
+<rect class="zone" x="8" y="8" width="744" height="108" rx="10"/><text class="z" x="20" y="28">PHASE 1 — SEARCH (READ)</text>
+<rect class="b" x="30" y="52" width="170" height="46" rx="8"/><text x="115" y="79" text-anchor="middle">TheatreController</text>
+<rect class="b" x="295" y="52" width="170" height="46" rx="8"/><text x="380" y="79" text-anchor="middle">TheatreService</text>
+<rect class="st" x="560" y="52" width="170" height="46" rx="8"/><text x="645" y="73" text-anchor="middle">Theatre → Screen</text><text class="s" x="645" y="88" text-anchor="middle">→ Show</text>
+<path class="l" d="M200 75H295M465 75H560"/>
+<rect class="zone" x="8" y="136" width="744" height="108" rx="10"/><text class="z" x="20" y="156">PHASE 2 — BOOKING (CONCURRENT)</text>
+<rect class="b" x="30" y="180" width="170" height="46" rx="8"/><text x="115" y="207" text-anchor="middle">BookingController</text>
+<rect class="b" x="295" y="180" width="170" height="46" rx="8"/><text x="380" y="201" text-anchor="middle">BookingService</text><text class="s" x="380" y="216" text-anchor="middle">lock → pay → confirm</text>
+<rect class="k" x="560" y="180" width="170" height="46" rx="8"/><text x="645" y="201" text-anchor="middle">Show.lockSeats</text><text class="s" x="645" y="216" text-anchor="middle">mutex per seat</text>
+<path class="l" d="M200 203H295M465 203H560"/>
+</svg><figcaption>Controller → Service → Entity: har phase ka alag raasta.</figcaption></figure>
+
+<h2>Code ka Full Block Diagram</h2>
+<p>Yeh diagram tumhare C++ code ke hisaab se hai: <code>main()</code> se <code>BookMyShowApp</code>, phir Controller → Service → Entities, aur neeche enums aur utility classes.</p>
+<figure class="fig"><svg viewBox="0 0 760 830" role="img" aria-label="Full block diagram of the BookMyShow C++ code: app, controllers, services, domain entities, enums and utilities">
+<rect class="zone" x="8" y="8" width="744" height="96" rx="10"/><text class="z" x="20" y="28">LAYER 1 — APP</text>
+<rect class="c" x="40" y="44" width="120" height="46" rx="8"/><text x="100" y="65" text-anchor="middle">main()</text><text class="s" x="100" y="80" text-anchor="middle">entry point</text>
+<rect class="b" x="300" y="44" width="240" height="46" rx="8"/><text x="420" y="65" text-anchor="middle">BookMyShowApp</text><text class="s" x="420" y="80" text-anchor="middle">initialize · userFlow · run</text>
+<path class="l" d="M160 67H300"/>
+<rect class="zone" x="8" y="134" width="744" height="96" rx="10"/><text class="z" x="20" y="154">LAYER 2 — CONTROLLERS</text>
+<rect class="b" x="190" y="170" width="230" height="46" rx="8"/><text x="305" y="191" text-anchor="middle">TheatreController</text><text class="s" x="305" y="206" text-anchor="middle">search calls delegate karta hai</text>
+<rect class="b" x="470" y="170" width="230" height="46" rx="8"/><text x="585" y="191" text-anchor="middle">BookingController</text><text class="s" x="585" y="206" text-anchor="middle">createBooking · getBooking</text>
+<path class="l" d="M340 90V170M500 90V170"/>
+<rect class="zone" x="8" y="260" width="744" height="96" rx="10"/><text class="z" x="20" y="280">LAYER 3 — SERVICES (business logic)</text>
+<rect class="b" x="190" y="296" width="230" height="46" rx="8"/><text x="305" y="317" text-anchor="middle">TheatreService</text><text class="s" x="305" y="332" text-anchor="middle">getMovies · getTheatres · getShows</text>
+<rect class="b" x="470" y="296" width="230" height="46" rx="8"/><text x="585" y="317" text-anchor="middle">BookingService</text><text class="s" x="585" y="332" text-anchor="middle">book · getBooking · getBookingsForUser</text>
+<path class="l" d="M305 216V296M585 216V296"/>
+<rect class="zone" x="8" y="386" width="744" height="304" rx="10"/><text class="z" x="445" y="406">LAYER 4 — DOMAIN ENTITIES</text>
+<rect class="b" x="20" y="422" width="120" height="46" rx="8"/><text x="80" y="443" text-anchor="middle">Theatre</text><text class="s" x="80" y="458" text-anchor="middle">name · city · screens</text>
+<rect class="b" x="170" y="422" width="120" height="46" rx="8"/><text x="230" y="443" text-anchor="middle">Screen</text><text class="s" x="230" y="458" text-anchor="middle">seats · showsByDate</text>
+<rect class="k" x="320" y="422" width="170" height="62" rx="8"/><text x="405" y="443" text-anchor="middle">Show</text><text class="s" x="405" y="458" text-anchor="middle">seatStatusMap · seatLocks</text><text class="s" x="405" y="473" text-anchor="middle">lockSeats · confirm · release</text>
+<rect class="b" x="530" y="422" width="110" height="46" rx="8"/><text x="585" y="443" text-anchor="middle">Movie</text><text class="s" x="585" y="458" text-anchor="middle">name</text>
+<path class="l" d="M140 445H170M290 445H320M490 445H530"/>
+<rect class="st" x="170" y="530" width="120" height="46" rx="8"/><text x="230" y="551" text-anchor="middle">Seat</text><text class="s" x="230" y="566" text-anchor="middle">id · category</text>
+<path class="l" d="M230 468V530"/>
+<rect class="st" x="320" y="530" width="150" height="46" rx="8"/><text x="395" y="551" text-anchor="middle">Booking</text><text class="s" x="395" y="566" text-anchor="middle">user · show · seats</text>
+<path class="l" d="M395 530V484"/><text class="s" x="403" y="512">refers to Show</text>
+<rect class="c" x="320" y="620" width="150" height="46" rx="8"/><text x="395" y="641" text-anchor="middle">Payment</text><text class="s" x="395" y="656" text-anchor="middle">UUID · status</text>
+<rect class="c" x="490" y="620" width="110" height="46" rx="8"/><text x="545" y="641" text-anchor="middle">User</text><text class="s" x="545" y="656" text-anchor="middle">userId · name</text>
+<path class="l" d="M395 576V620M435 576V598H545V620"/>
+<path class="l" d="M250 342V371H80V422"/>
+<path class="l" d="M540 342V371H430V422"/><text class="s" x="548" y="368">lock · confirm · release</text>
+<path class="l" d="M690 342V553H470"/><text class="s" x="698" y="450">creates</text><text class="s" x="698" y="464">Booking</text>
+<rect class="zone" x="8" y="720" width="744" height="100" rx="10"/><text class="z" x="20" y="740">SUPPORT — ENUMS &amp; UTILITIES</text>
+<rect class="b" x="20" y="756" width="340" height="46" rx="8"/><text x="190" y="777" text-anchor="middle">Enums</text><text class="s" x="190" y="792" text-anchor="middle">City · SeatCategory · SeatStatus · PaymentStatus</text>
+<rect class="b" x="400" y="756" width="340" height="46" rx="8"/><text x="570" y="777" text-anchor="middle">Utilities</text><text class="s" x="570" y="792" text-anchor="middle">UUID · LocalDate · LocalTime</text>
+</svg><figcaption>Amber = seat locking ka core (Show) · green = state/data · blue = entry point, user, payment · grey = controllers, services, baaki entities.</figcaption></figure>
+<div class="tw"><table>
+<tr><th>Layer</th><th>Class</th><th>Kaam</th></tr>
+<tr><td>App</td><td>BookMyShowApp</td><td>Sab kuch initialize karta hai aur user flow chalata hai</td></tr>
+<tr><td>Controller</td><td>TheatreController, BookingController</td><td>Request leta hai, Service ko de deta hai</td></tr>
+<tr><td>Service</td><td>TheatreService, BookingService</td><td>Asli business logic: search, lock, payment, confirm</td></tr>
+<tr><td>Entity</td><td>Theatre, Screen, Show, Seat, Movie, Booking, Payment, User</td><td>Data aur seat status; locking Show ke andar hoti hai</td></tr>
+<tr><td>Support</td><td>Enums, UUID, LocalDate, LocalTime</td><td>Chhote helper types</td></tr>
+</table></div>
+
+<h2>8. Interview mein pehle clarify karne wale sawal</h2>
+<div class="q"><p>Kya payment gateway real banana hai ya mock?</p></div>
+<div class="q"><p>Seat lock ka timeout chahiye (e.g. 5 min)?</p></div>
+<div class="q"><p>Cancellation / refund scope mein hai?</p></div>
+<div class="q"><p>Pricing seat category ke hisaab se alag hogi?</p></div>
+<p>Yeh sab <b>out of scope</b> bol sakte ho agar interviewer na bole.</p>
+
+<div class="key"><h3 style="margin-top:0">Key Design Principle ⭐⭐⭐⭐⭐</h3><p><b>Interviewer chahe “Design BookMyShow” bole ya “Design Movie Ticket Booking”, LLD wahi rehta hai: 8 entities, 7 flows, aur seat locking ka concurrency.</b></p></div>
+</main>
+</body>
+</html>

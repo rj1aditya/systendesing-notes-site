@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload pipeline deep dive: Drive / Dropbox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF1EC;--card:#FBFCFA;--ink:#14232B;--mut:#5C6B70;--line:#C5CFC8;--ctl:#2B4BFF;--ctlt:#E3E8FF;--dat:#D9830F;--datt:#FCEBD0;--st:#0E8F7E;--stt:#D6F1EC;--bad:#C2410C;--font:'Instrument Sans',system-ui,sans-serif;--disp:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#0F1A20;--card:#17262E;--ink:#E8EEEA;--mut:#93A4A8;--line:#2F434C;--ctl:#7C93FF;--ctlt:#212C5C;--dat:#F2A93B;--datt:#4A3412;--st:#3FD0BB;--stt:#12413B;--bad:#FB923C}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--font)}
+main{max-width:1080px;margin:0 auto;padding:0 24px 96px}
+h1,h2,h3{font-family:var(--disp);line-height:1.1;margin:0}
+h1{font-size:clamp(40px,7vw,80px);font-weight:800;letter-spacing:-.03em;max-width:13em;padding-top:64px}
+h2{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;margin:88px 0 8px}
+.lead{max-width:38em;color:var(--mut);font-size:19px;margin:20px 0 0}
+.sub{max-width:40em;color:var(--mut);margin:0 0 24px}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-top:32px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+button,summary{font:600 15px var(--font);color:var(--ink)}
+.bar button,.btn{background:transparent;border:1.5px solid var(--line);border-radius:999px;padding:8px 18px;cursor:pointer;transition:background .2s,border-color .2s}
+.bar button:hover:not(:disabled){border-color:var(--ctl)}.bar button:disabled{opacity:.4;cursor:default}
+.bar button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,summary:focus-visible,.nd:focus-visible{outline:3px solid var(--ctl);outline-offset:3px}
+.scroll{overflow-x:auto}.scroll svg{min-width:760px}
+svg{width:100%;height:auto;display:block}
+.life{stroke:var(--line);stroke-width:2;stroke-dasharray:5 7}
+.lane rect{fill:var(--bg);stroke:var(--line);stroke-width:2;transition:.3s}
+.lane text{fill:var(--ink);font:600 13px var(--font);text-anchor:middle}
+.lane.hot rect{fill:var(--ctlt);stroke:var(--ctl);stroke-width:3}
+.msg{opacity:0;transition:opacity .4s}.msg.on{opacity:1}
+.msg path{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .7s ease}
+.msg.on path{stroke-dashoffset:0}
+.msg text{font:500 12.5px var(--font);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--card);stroke-width:5px}
+.msg.self text{text-anchor:start}
+.ctl path{stroke:var(--ctl)}.data path{stroke:var(--dat)}.state path{stroke:var(--st)}
+.msg.cur text{font-weight:700}
+.cap{min-height:4.6em;margin:10px 4px 0;font-size:18px;font-weight:500}
+.cap small{display:block;color:var(--mut);font-size:14px;font-weight:600}
+.key{display:flex;gap:20px;flex-wrap:wrap;color:var(--mut);font-size:14px;margin:4px 4px 0}
+.key i{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:middle;margin-right:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card h3{font-size:21px;margin-bottom:8px}.card p{margin:0 0 8px;color:var(--mut)}
+.card ul{margin:0;padding-left:20px}
+.card.c{border-top:6px solid var(--ctl)}.card.d{border-top:6px solid var(--dat)}.card.s{border-top:6px solid var(--st)}
+pre{margin:8px 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:500 14px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre}
+blockquote{margin:24px 0 0;border-left:4px solid var(--ctl);padding:4px 0 4px 18px;max-width:42em;font-size:18px}
+blockquote small{display:block;color:var(--mut);font-size:14px;font-weight:600;margin-bottom:4px}
+.nd rect{fill:var(--card);stroke:var(--st);stroke-width:2.5;cursor:pointer;transition:.3s}
+.nd text{fill:var(--ink);font:600 14px var(--font);text-anchor:middle;pointer-events:none}
+.nd{cursor:pointer}.nd.sel rect{fill:var(--stt);stroke-width:4}
+.ed{fill:none;stroke:var(--mut);stroke-width:2.2;stroke-linecap:round}
+.el{font:500 12px var(--font);fill:var(--mut);text-anchor:middle}
+.panel{margin-top:12px;border-top:1px solid var(--line);padding-top:14px;min-height:5em}
+.panel b{font:700 22px var(--disp)}.panel p{margin:4px 0;color:var(--mut)}
+.chunks{display:grid;grid-template-columns:repeat(12,1fr);gap:8px;margin:16px 0}
+.chunks div{aspect-ratio:1;border-radius:8px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:var(--mut);transition:background .3s,border-color .3s}
+.chunks .u{border-color:var(--dat);background:var(--datt);color:var(--dat);animation:p 1s infinite}
+.chunks .r{border-color:var(--bad);color:var(--bad);border-style:dashed}
+.chunks .d{background:var(--ctl);border-color:var(--ctl);color:#fff}
+@keyframes p{50%{opacity:.5}}
+.stats{display:flex;flex-wrap:wrap;gap:8px 22px;font-weight:600}.stats span b{font-family:var(--disp);font-size:22px;margin-left:4px}
+.say{min-height:3em;margin:10px 0 0;font-weight:500}
+.flow{display:flex;flex-wrap:wrap;gap:10px 0;align-items:center}
+.flow span{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:600;animation:g 7.2s infinite}
+.flow i{width:26px;text-align:center;color:var(--mut);font-style:normal}
+@keyframes g{0%,12%{background:var(--stt);border-color:var(--st)}18%,100%{background:var(--card);border-color:var(--line)}}
+.chips{display:flex;flex-wrap:wrap;gap:10px}.chips span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-weight:500}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+summary{cursor:pointer;padding:14px 18px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:'+';color:var(--ctl);font-size:20px;line-height:1}details[open] summary::after{content:'\2212'}
+details p{margin:0;padding:0 18px 16px;color:var(--mut)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:720px){.two{grid-template-columns:1fr}.chunks{grid-template-columns:repeat(8,1fr)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main>
+<h1>Send the paperwork first. Send the bytes straight to storage.</h1>
+<p class="lead">Deep dive into the upload pipeline of Google Drive and Dropbox: resumable, parallel, safe to retry, and scaled to millions of concurrent uploads. File bytes never flow through the Upload service.</p>
+
+<section class="stage" aria-label="Upload sequence diagram">
+<div class="bar"><button class="pri" id="play">Play</button><button id="step">Next step</button><button id="rst">Reset</button></div>
+<div class="scroll"><svg id="seq" viewBox="0 0 1000 610" role="img" aria-label="Sequence diagram of an upload from client to metadata service"><defs>
+<marker id="mc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ctl)"/></marker>
+<marker id="md" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--dat)"/></marker>
+<marker id="ms" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--st)"/></marker></defs></svg></div>
+<p class="cap" id="cap" aria-live="polite"></p>
+<div class="key"><span><i style="background:var(--ctl)"></i>Control plane</span><span><i style="background:var(--dat)"></i>Data plane: file bytes</span><span><i style="background:var(--st)"></i>Durable session state</span></div>
+</section>
+
+<h2>Objectives</h2>
+<div class="chips"><span>Upload large files efficiently</span><span>Resumable uploads</span><span>Parallel uploads</span><span>Handle failures gracefully</span><span>Data durability</span><span>No duplicates from retries</span><span>Millions of concurrent uploads</span></div>
+
+<h2>Control plane and data plane</h2>
+<p class="sub">The Upload service handles control. Object storage handles data. The client sends metadata first, with <code>POST /upload/init</code>, and no bytes.</p>
+<div class="two">
+<div class="card c"><h3>Control plane: Upload service</h3><ul><li>Authenticate user (validate JWT or token)</li><li>Validate permissions on the target folder</li><li>Check storage quota</li><li>Validate file metadata</li><li>Create upload session</li><li>Return upload authorization</li></ul><p style="margin-top:10px">Init request carries file name, size, MIME type, parent folder, owner and an optional checksum.</p></div>
+<div class="card d"><h3>Data plane: Object storage</h3><ul><li>Receives chunks</li><li>Physical placement</li><li>Replication and durability</li><li>Chunk assembly and final object creation</li></ul><p style="margin-top:10px">The Upload service does not know which node stores data, how replication works, or the internal layout.</p></div>
+</div>
+<div class="grid" style="margin-top:16px">
+<div class="card"><h3>Quota check up front</h3><pre>Remaining quota = 500 MB
+File size       = 5 GB   → reject now</pre><p>Avoids creating pointless sessions. Metadata validation covers file name, MIME type, maximum file size and folder existence.</p></div>
+<div class="card"><h3>Presigned URL</h3><p>Temporary upload authorization. It lets the client upload directly, avoids an Upload service bandwidth bottleneck and improves scalability. It authorizes the upload; it does not decide which storage node holds a chunk.</p></div>
+</div>
+
+<h2>Who authenticates: gateway or Upload service?</h2>
+<p class="sub">Authentication asks who you are. Authorization asks what you may do. The gateway answers the first; the Upload service answers the second.</p>
+<div class="two">
+<div class="card c"><h3>API Gateway</h3><p>Verifies the JWT: signature, expiry, issuer, audience, malformed token. A bad token returns <b>401 Unauthorized</b> and the Upload service is never called.</p><pre>User ID = 12345
+Roles   = user</pre></div>
+<div class="card c"><h3>Upload service</h3><p>Uses that identity for business rules the gateway cannot know:</p><ul><li>Can this user upload?</li><li>Storage quota exceeded?</li><li>Allowed in this folder? Is the shared folder writable?</li><li>Is the account suspended?</li></ul></div>
+<div class="card"><h3>Option 1: forward identity (most common)</h3><p>Gateway verifies the JWT and forwards <code>X-User-ID</code>, <code>X-Email</code>, roles. Upload service trusts the gateway. Common inside trusted networks.</p></div>
+<div class="card"><h3>Option 2: forward the JWT (zero trust)</h3><p>Upload service verifies the signature again. Services should not blindly trust headers: another internal service could send <code>X-User-ID = 9999</code>. A signed JWT cannot be forged. Large companies increasingly work this way.</p></div>
+</div>
+<p class="sub" style="margin-top:16px">Airport analogy: the passport is checked at the entrance (gateway). At the gate, staff check your boarding pass (Upload service). Nobody asks for the passport again.</p>
+<blockquote><small>Interview answer: first responsibility of the Upload service</small>The API Gateway has already authenticated the user. The Upload service begins by validating the caller’s identity context and performing authorization and business checks such as storage quota, account status and write permissions. Once they pass, it creates an upload session and the corresponding metadata.</blockquote>
+<p class="sub" style="margin-top:12px">So “Upload service authenticates the user” was imprecise. Its flow: receive request, extract identity, authorization check, create upload session, create metadata, generate presigned URL or storage token, return the session.</p>
+
+<h2>The upload session</h2>
+<p class="sub">Tracks a long-running upload so it can resume, retry, report progress, recover from failures and avoid duplicate finalization. Example: session S123, owner UserA, movie.mp4, 1250 chunks of 8 MB, state CREATED. Click a state, or walk the happy path.</p>
+<section class="stage">
+<div class="bar"><button class="pri" id="walk">Walk the happy path</button></div>
+<svg id="fsm" viewBox="0 0 900 300" role="img" aria-label="Upload session state machine"></svg>
+<div class="panel" id="sp"></div>
+</section>
+
+<h2>Chunks, retries and resume: try it</h2>
+<p class="sub">Files split into fixed-size chunks: 100 MB at 8 MB per chunk is 13 chunks. Each chunk carries session ID, chunk number and data. Four upload at once, in any order. Some responses get lost, so chunks are re-sent. Crash the laptop, then resume.</p>
+<section class="stage">
+<div class="bar"><button class="pri" id="go">Start</button><button id="crash" disabled>Crash laptop</button><button id="res" disabled>Reconnect and resume</button><button id="again">Reset</button></div>
+<div class="chunks" id="ch"></div>
+<div class="stats" id="stats"></div>
+<p class="say" id="say" aria-live="polite"></p>
+</section>
+<div class="grid" style="margin-top:16px">
+<div class="card"><h3>Why accept out-of-order chunks</h3><p>Rejecting them would cut parallelism, add latency and waste bandwidth. Accept every valid chunk and assemble only when all exist. Only chunk numbers matter.</p></div>
+<div class="card"><h3>Resume</h3><p>1000 chunks, 700 uploaded, laptop crashes. On reconnect the server returns chunks 1 to 700 and the client sends 701 to 1000. Resume is an event, not a state.</p></div>
+<div class="card"><h3>Client upload manager</h3><pre>Total = 100  Completed = 78
+Uploading = 12  Retry = 3  Waiting = 7</pre><p>Only when Completed equals Total does it call <code>POST /upload/complete</code>. Alternative: storage emits an event for a background worker.</p></div>
+<div class="card"><h3>Idempotency</h3><p>Chunk 17 uploads, the response is lost, the client retries. Storage sees chunk 17 twice and returns success without duplicating data. Performing the same operation many times has the same effect as once. Retries come from timeouts, refreshes, mobile reconnects and packet loss; without it you get duplicate chunks, metadata and storage.</p></div>
+</div>
+
+<h2>Stateless service, durable sessions</h2>
+<p class="sub">Sessions never live only in service memory. They sit in a shared store such as PostgreSQL, DynamoDB, Cassandra, or Redis if persistence allows. Behind the load balancer, Upload-1, 2 and 3 can each handle init or complete, so no sticky sessions are needed.</p>
+
+<h2>Surviving a crash</h2>
+<p class="sub">Chunks uploaded, metadata created, then the Upload service dies and the session still says UPLOADING. Instead of assuming consistency, recover it.</p>
+<div class="flow" aria-label="Event-driven finalization"><span>Object storage</span><i>›</i><span>Object finalized event</span><i>›</i><span>Message queue</span><i>›</i><span>Upload finalizer worker</span><i>›</i><span>Metadata service</span><i>›</i><span>Session store</span></div>
+<div class="grid" style="margin-top:16px">
+<div class="card s"><h3>Event-driven finalization (recommended)</h3><p>Reliable, retryable, asynchronous and crash tolerant.</p></div>
+<div class="card s"><h3>Reconciliation</h3><p>A background worker finds sessions in UPLOADING, checks whether metadata exists, and if so marks them COMPLETED. Expired sessions are cleaned up of temporary data.</p></div>
+</div>
+
+<h2>Design principles</h2>
+<div class="chips"><span>Separate control and data planes</span><span>Stateless services</span><span>Shared durable state</span><span>Chunk-based uploads</span><span>Parallel processing</span><span>Out-of-order tolerance</span><span>Resumable uploads</span><span>Idempotent operations</span><span>Event-driven processing</span><span>Reconciliation after failures</span><span>Single responsibility</span><span>Retry instead of restart</span><span>Recovery over prevention</span></div>
+
+<h2>Interview questions</h2>
+<div id="qa"></div>
+<p class="sub" style="margin-top:32px">Next: the Download pipeline. It is mostly efficient retrieval, authorization and caching, not a long-running distributed workflow, so it should feel more direct.</p>
+</main>
+<script>
+const NS='http://www.w3.org/2000/svg',$=id=>document.getElementById(id),RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const el=(t,a,p,h)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(h!=null)e.textContent=h;p.appendChild(e);return e};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* ---------- sequence diagram ---------- */
+const L=[['Client',80],['API gateway',220],['Upload service',360],['Session store',500],['Object storage',640],['Finalizer worker',780],['Metadata service',920]];
+const M=[
+[0,1,'POST /upload/init: name, size, MIME, folder','ctl','Client sends only metadata. No file bytes yet.'],
+[1,1,'Verify JWT','ctl','Gateway authenticates: signature, expiry, issuer, audience. A bad token gets 401 and the Upload service is never called.'],
+[1,2,'Forward identity','ctl','Gateway forwards the verified identity (headers, or the JWT itself in zero-trust setups).'],
+[2,2,'Authorize, quota, validate','ctl','Can this user upload here? Is quota left? A 5 GB file with 500 MB remaining is rejected now.'],
+[2,3,'Create session S123 (CREATED)','state','Sessions live in a shared durable store, so any Upload instance can serve the next call.'],
+[2,0,'Session ID + presigned URL','ctl','Temporary upload authorization goes back to the client.'],
+[0,4,'PUT chunks in parallel, any order','data','Bytes go straight to object storage and bypass the Upload service. Retries are safe because chunks are idempotent.'],
+[4,5,'Object finalized event (via queue)','data','Storage assembles the chunks and emits an event. The queue makes this retryable and crash tolerant.'],
+[5,6,'Create file metadata','ctl','The finalizer records name, owner, folder and object key.'],
+[5,3,'Mark session COMPLETED','state','Terminal state; the file is now visible. Reconciliation covers a crash between steps.']];
+const sv=$('seq'),Y0=100,DY=50,lanes=[];
+L.forEach(([n,x])=>{el('line',{x1:x,y1:50,x2:x,y2:600,class:'life'},sv);const g=el('g',{class:'lane'},sv);el('rect',{x:x-62,y:8,width:124,height:40,rx:10},g);el('text',{x,y:33},g,n);lanes.push(g)});
+const ms=M.map(([a,b,t,k,n],i)=>{const y=Y0+i*DY,xa=L[a][1],xb=L[b][1],g=el('g',{class:'msg '+k+(a==b?' self':'')},sv);let d,tx,ty;
+if(a==b){d=`M${xa},${y}h46v22h-46`;tx=xa+54;ty=y+15}else{const o=xb>xa?-2:2;d=`M${xa},${y}H${xb+o}`;tx=(xa+xb)/2;ty=y-8}
+const p=el('path',{d,pathLength:1},g);p.setAttribute('marker-end','url(#m'+k[0]+')');el('text',{x:tx,y:ty},g,t);return g});
+let cur=-1,tk=0;
+function show(i){ms.forEach((m,j)=>{m.classList.toggle('on',j<=i);m.classList.toggle('cur',j==i)});lanes.forEach(l=>l.classList.remove('hot'));
+if(i<0){$('cap').innerHTML='Press Play to follow one upload from the first request to a visible file.';return}
+const[a,b,,,n]=M[i];lanes[a].classList.add('hot');lanes[b].classList.add('hot');$('cap').innerHTML=`<small>Step ${i+1} of ${M.length}</small>${n}`;cur=i}
+async function play(){const t=++tk;if(cur>=M.length-1){cur=-1;show(-1);await sleep(300)}$('play').textContent='Pause';
+while(cur<M.length-1&&t==tk){show(cur+1);await sleep(RM?2600:2300)}if(t==tk)$('play').textContent='Replay'}
+$('play').onclick=()=>{if($('play').textContent=='Pause'){tk++;$('play').textContent='Play'}else play()};
+$('step').onclick=()=>{tk++;$('play').textContent='Play';show(cur>=M.length-1?0:cur+1)};
+$('rst').onclick=()=>{tk++;cur=-1;show(-1);$('play').textContent='Play'};
+show(-1);setTimeout(play,600);
+/* ---------- state machine ---------- */
+const F=svgs=>0,fs=$('fsm');
+const SN={CREATED:[30,126,'Session created. No chunk uploaded yet.'],UPLOADING:[270,126,'Chunks are actively being uploaded. Resume lands back here: it is an event, not a state.'],COMPLETED:[660,30,'All chunks uploaded, object finalized, metadata created, file visible. Terminal state.'],FAILED:[660,126,'Upload cannot continue. May be retried.'],CANCELLED:[660,222,'The user intentionally cancelled the upload.'],EXPIRED:[270,236,'Inactive beyond the timeout (from CREATED or UPLOADING). Background cleanup removes temporary data.']};
+const ED={a:'M160,150H270',b:'M400,138C530,138 530,54 660,54',c:'M400,150H660',d:'M400,162C530,162 530,246 660,246',e:'M95,174C95,262 190,260 270,260',f:'M335,174V236',g:'M300,126C300,80 370,80 370,126'};
+fs.innerHTML='<defs><marker id="ma" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" style="fill:var(--mut)"/></marker></defs>';
+for(const k in ED){const p=el('path',{id:'f'+k,d:ED[k],class:'ed'},fs);p.setAttribute('marker-end','url(#ma)');if(k=='c')p.setAttribute('marker-start','url(#ma)')}
+[[215,138,'start upload'],[520,92,'all chunks + finalize'],[530,142,'fail / retry'],[520,230,'cancel'],[150,254,'timeout'],[385,208,'inactive timeout'],[335,70,'resume (event)']].forEach(([x,y,t])=>el('text',{x,y,class:'el'},fs,t));
+const nds={};for(const n in SN){const[x,y]=SN[n],g=el('g',{class:'nd',tabindex:0,role:'button','aria-label':n},fs);el('rect',{x,y,width:130,height:48,rx:12},g);el('text',{x:x+65,y:y+29},g,n);const f=()=>pick(n);g.onclick=f;g.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();f()}};nds[n]=g}
+function pick(n){for(const k in nds)nds[k].classList.toggle('sel',k==n);$('sp').innerHTML=`<b>${n}</b><p>${SN[n][2]}</p>`}
+pick('CREATED');
+function fly(id){return new Promise(r=>{const p=$(id),len=p.getTotalLength();if(RM)return r();const d=el('circle',{r:7,style:'fill:var(--st)'},fs),t0=performance.now(),D=Math.max(500,len*3.5);(function f(n){const q=Math.min(1,(n-t0)/D),pt=p.getPointAtLength(q*len);d.setAttribute('cx',pt.x);d.setAttribute('cy',pt.y);q<1?requestAnimationFrame(f):(d.remove(),r())})(t0)})}
+$('walk').onclick=async()=>{$('walk').disabled=true;pick('CREATED');await sleep(500);await fly('fa');pick('UPLOADING');await sleep(500);await fly('fb');pick('COMPLETED');$('walk').disabled=false};
+/* ---------- chunk simulator ---------- */
+const T=24;let st,store,dup,timer,ph;
+const ch=$('ch');for(let i=0;i<T;i++)ch.appendChild(document.createElement('div'));
+function draw(){[...ch.children].forEach((c,i)=>{c.className=['','u','d','r'][st[i]];c.textContent=i+1});const n=s=>st.filter(x=>x==s).length;
+$('stats').innerHTML=`<span>Completed<b>${n(2)}</b></span><span>Uploading<b>${n(1)}</b></span><span>Retry<b>${n(3)}</b></span><span>Waiting<b>${n(0)}</b></span><span>Stored in object storage<b>${store.size}</b></span><span>Duplicates ignored<b>${dup}</b></span>`}
+function say(t){$('say').textContent=t}
+function reset(){clearInterval(timer);st=Array(T).fill(0);store=new Set();dup=0;$('go').disabled=false;$('crash').disabled=true;$('res').disabled=true;draw();say('Four chunks fly at once, in random order. Press Start.')}
+function tick(){st.forEach((s,i)=>{if((s==1||s==3)&&Math.random()<.55){if(store.has(i))dup++;store.add(i);st[i]=(s==1&&Math.random()<.15)?3:2}});
+let free=4-st.filter(s=>s==1||s==3).length;const w=st.map((s,i)=>s?-1:i).filter(i=>i>=0);while(free-->0&&w.length)st[w.splice(Math.random()*w.length|0,1)[0]]=1;
+if(st.every(s=>s==2)){clearInterval(timer);$('crash').disabled=true;say('Every chunk is in. The client calls POST /upload/complete, and the session moves to COMPLETED.')}
+else if(st.some(s=>s==3))say('A response was lost. The client will resend; storage sees the same chunk number twice and keeps one copy.');draw()}
+function start(){$('go').disabled=true;$('crash').disabled=false;$('res').disabled=true;clearInterval(timer);timer=setInterval(tick,RM?900:450)}
+$('go').onclick=()=>{say('Uploading chunks in parallel, out of order.');start()};
+$('crash').onclick=()=>{clearInterval(timer);st=st.map(s=>s==1||s==3?0:s);$('crash').disabled=true;$('res').disabled=false;draw();say(`Laptop crashed. The client forgot its progress, but the server still holds ${store.size} chunks.`)};
+$('res').onclick=()=>{st=st.map((s,i)=>store.has(i)?2:0);draw();say(`Server reports ${store.size} chunks received. The client uploads only the rest.`);start()};
+$('again').onclick=reset;reset();
+/* ---------- Q&A ---------- */
+$('qa').innerHTML=[['Why chunk uploads?','Resume, retry, parallelism.'],['Why an upload session?','Track long-running uploads.'],['Why a presigned URL?','Offload data transfer from the Upload service.'],['Why a stateless Upload service?','Horizontal scaling.'],['How does resume work?','Upload session plus chunk tracking.'],['How do you detect duplicate chunks?','Session ID plus chunk number.'],['Why idempotency?','Safe retries.'],['What if the service crashes during completion?','Reconciliation or event-driven recovery.'],['Can chunks arrive out of order?','Yes. Assembly happens later.'],['Where is upload state stored?','Shared durable storage.'],['Who tracks upload progress?','The client (temporary) and the upload session (durable).']].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+</script>
+</body>
+</html>

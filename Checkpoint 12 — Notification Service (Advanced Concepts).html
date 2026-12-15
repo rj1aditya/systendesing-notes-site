@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Checkpoint 12 — Notification Service (Advanced Concepts)</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<h1>📌 Checkpoint 12 – Notification Service (Advanced Concepts)</h1>
+<p class="sub">Uber HLD · last checkpoint of the Notification Service</p>
+<p class="lead"><b>Perfect.</b> I think this is the <b>right place</b> to mark a checkpoint. This is actually the <b>last checkpoint of the Notification Service</b>, and after this we’ll only have the <b>end-to-end sequence diagram</b>, which will tie together everything we’ve built over the past several days.</p>
+<h2>1. Presence Management (Online / Offline Detection)</h2>
+<h3>Problem Statement</h3>
+<p>A driver or rider may lose internet connectivity without explicitly disconnecting. Example: Driver Connected → Network Lost → (No Disconnect Event).</p>
+<div class="q"><p>How does the system know that the driver is offline?</p></div>
+<h3>Solution</h3>
+<p>Notification Service periodically exchanges heartbeat messages over the WebSocket (PING → PONG, or Heartbeat) from both client and server.</p>
+<h3>Important Design Principle</h3>
+<p>A single missed heartbeat <b>does not</b> mean the client is offline. Possible reasons:</p>
+<ul><li>Temporary network fluctuation</li><li>Switching Wi-Fi → Mobile Data</li><li>Poor cellular coverage</li><li>Tunnel or elevator</li></ul>
+<h3>Production Approach</h3>
+<p>Instead of immediately disconnecting: heartbeat every 10 seconds; Miss 1 → Miss 2 → Miss 3 → Mark Connection Lost. Grace periods reduce false disconnects.</p>
+<h3>Cleanup</h3>
+<p>After timeout: close WebSocket, remove Connection Registry entry, release memory, mark connection as disconnected.</p>
+<figure class="fig"><svg viewBox="0 0 760 185" role="img" aria-label="Heartbeat grace period and cleanup"><text class="s" x="380" y="20" text-anchor="middle">Grace period: 3 missed heartbeats before the connection is declared lost</text><rect class="b" x="10" y="30" width="125" height="46" rx="8"/><text x="72.5" y="50" text-anchor="middle">Heartbeat</text><text class="s" x="72.5" y="66" text-anchor="middle">every 10 s</text><path class="l" d="M135 53H160"/><rect class="b" x="160" y="30" width="125" height="46" rx="8"/><text x="222.5" y="58" text-anchor="middle">Miss 1</text><path class="l" d="M285 53H310"/><rect class="b" x="310" y="30" width="125" height="46" rx="8"/><text x="372.5" y="58" text-anchor="middle">Miss 2</text><path class="l" d="M435 53H460"/><rect class="b" x="460" y="30" width="125" height="46" rx="8"/><text x="522.5" y="58" text-anchor="middle">Miss 3</text><path class="l" d="M585 53H610"/><rect class="c" x="610" y="30" width="125" height="46" rx="8"/><text x="672.5" y="50" text-anchor="middle">Connection Lost</text><text class="s" x="672.5" y="66" text-anchor="middle">mark disconnected</text><text class="s" x="14" y="100" text-anchor="start">After timeout:</text><path class="ln" d="M672 76V105H94"/><path class="l" d="M94 105V130"/><rect class="b" x="14" y="130" width="160" height="40" rx="8"/><text x="94" y="155" text-anchor="middle">Close WebSocket</text><path class="l" d="M279 105V130"/><rect class="b" x="199" y="130" width="160" height="40" rx="8"/><text x="279" y="155" text-anchor="middle">Remove Registry entry</text><path class="l" d="M464 105V130"/><rect class="b" x="384" y="130" width="160" height="40" rx="8"/><text x="464" y="155" text-anchor="middle">Release memory</text><path class="l" d="M649 105V130"/><rect class="b" x="569" y="130" width="160" height="40" rx="8"/><text x="649" y="155" text-anchor="middle">Mark disconnected</text></svg></figure>
+<h2>2. Connection State vs Business State</h2>
+<p>One of the most important architecture principles. These two states are <b>completely different</b>.</p>
+<div class="cols"><div class="pc"><p><b>Notification Service owns</b></p><p><code>CONNECTED</code> · <code>DISCONNECTED</code></p><p>This is a networking fact.</p></div><div class="pc"><p><b>Driver Location Service owns</b></p><p><code>AVAILABLE</code> · <code>BUSY</code> · <code>OFFLINE</code></p><p>This is business state.</p></div></div>
+<h3>Why separate them?</h3>
+<p>Driver may lose connection for 5 seconds. Notification Service detects Connection Lost, but Driver Location Service may wait 30 seconds before changing AVAILABLE → OFFLINE. Avoids state flapping.</p>
+<figure class="fig"><svg viewBox="0 0 760 200" role="img" aria-label="Connection state versus business state"><text class="z" x="14" y="50" text-anchor="start">Notification Service</text><text class="s" x="14" y="66" text-anchor="start">networking fact</text><rect class="st" x="200" y="30" width="130" height="46" rx="8"/><text x="265" y="58" text-anchor="middle">CONNECTED</text><rect class="st" x="380" y="30" width="140" height="46" rx="8"/><text x="450" y="58" text-anchor="middle">DISCONNECTED</text><path class="l" d="M330 53H380"/><text class="z" x="14" y="137" text-anchor="start">Driver Location Service</text><text class="s" x="14" y="153" text-anchor="start">business state</text><rect class="b" x="200" y="120" width="130" height="46" rx="8"/><text x="265" y="148" text-anchor="middle">AVAILABLE</text><rect class="b" x="560" y="120" width="130" height="46" rx="8"/><text x="625" y="148" text-anchor="middle">OFFLINE</text><path class="l" d="M330 143H560"/><text class="s" x="445" y="160" text-anchor="middle">only after 30 s grace</text><path class="ld" d="M450 76V108"/><text class="s" x="462" y="98" text-anchor="start">Connection Lost</text></svg></figure>
+<h2>3. Driver Reconnection</h2>
+<h3>Scenario</h3>
+<p>OfferCreated → Driver Disconnects → Ride Cancelled → Driver Reconnects. Should Notification Service replay every missed notification?</p>
+<div class="cols"><div class="pc"><h3>Wrong Approach</h3><p>Replay everything. Results: OfferCreated → RideCancelled. Poor user experience.</p></div><div class="pc"><h3>Correct Approach</h3><p>Notification Service first asks Matching Service and Ride Service: “What is the current state?”</p><p>If current state is <b>Ride Cancelled</b>: do not replay the old offer.</p><p>If current state is <b>Offer Still Pending</b>: resend only that valid notification.</p></div></div>
+<figure class="fig"><svg viewBox="0 0 760 275" role="img" aria-label="Driver reconnection: verify current state before replay"><rect class="c" x="14" y="110" width="110" height="46" rx="8"/><text x="69" y="138" text-anchor="middle">Driver App</text><rect class="b" x="190" y="110" width="140" height="46" rx="8"/><text x="260" y="130" text-anchor="middle">Notification</text><text class="s" x="260" y="146" text-anchor="middle">Service</text><path class="l" d="M124 133H190"/><text class="s" x="157" y="125" text-anchor="middle">reconnect</text><rect class="b" x="420" y="20" width="140" height="46" rx="8"/><text x="490" y="40" text-anchor="middle">Ride Service</text><text class="s" x="490" y="56" text-anchor="middle">current ride state</text><rect class="b" x="420" y="200" width="140" height="46" rx="8"/><text x="490" y="220" text-anchor="middle">Matching Service</text><text class="s" x="490" y="236" text-anchor="middle">current offer state</text><path class="l" d="M330 133H375V43H420"/><path class="l" d="M330 133H375V223H420"/><text class="s" x="375" y="100" text-anchor="middle">“current state?”</text><rect class="b" x="620" y="20" width="130" height="46" rx="8"/><text x="685" y="40" text-anchor="middle">Ride Cancelled</text><text class="s" x="685" y="56" text-anchor="middle">don’t replay offer</text><rect class="st" x="620" y="200" width="130" height="46" rx="8"/><text x="685" y="220" text-anchor="middle">Offer Pending</text><text class="s" x="685" y="236" text-anchor="middle">resend only that one</text><path class="l" d="M560 43H620"/><path class="l" d="M560 223H620"/><text class="s" x="380" y="266" text-anchor="middle">Never replay old events blindly — verify against current business state first</text></svg></figure>
+<div class="key"><h3 style="margin-top:0">Golden Rule of Distributed Systems</h3><p><b>Never replay old events blindly during recovery. Always verify them against the current business state before taking action.</b></p><p>This principle applies to: Kafka replay, Matching Service recovery, Driver reconnection, Notification retry, Crash recovery.</p></div>
+<h2>4. Notification Service Does NOT Own Business State</h2>
+<p>Notification Service owns: Connection state, Delivery status, Retry state, ACK tracking.</p>
+<p>It <b>does not own</b>: Ride state, Offer state, Driver availability. Instead, it queries Ride Service (Ride State) and Matching Service (Offer State). This preserves clear service ownership.</p>
+<h2>5. Backpressure</h2>
+<h3>Definition</h3>
+<p>Backpressure occurs when the Producer generates data faster than the Consumer can process. Result: messages accumulate, latency increases, memory usage grows.</p>
+<h3>Uber Example</h3>
+<p>Driver network becomes slow. Notification Service continues producing ETA Updates, Offers, Promotions, Chat Messages, Heartbeats. Outgoing queue keeps growing.</p>
+<h2>6. Slow Consumer</h2>
+<p>A client that receives messages slower than the server produces them. Example: Notification Service sends 100 Messages/sec, Driver consumes 20 Messages/sec. Remaining messages accumulate.</p>
+<h2>7. Why Slow Consumers Are Dangerous</h2>
+<p>Suppose 500,000 Drivers each have 500 Queued Messages. Memory usage becomes enormous. The server may eventually crash.</p>
+<h2>8. Production Solutions for Backpressure</h2>
+<h3>(A) Bounded Queue</h3><p>Every WebSocket connection has a maximum queue size (example: Max Queue = 100 Messages). Never allow unlimited buffering. Protects server memory.</p>
+<h3>(B) Priority-Based Delivery</h3><p>Critical notifications (Ride Assigned, Ride Cancelled, Payment Completed) must always be delivered. Low priority (Promotions, Frequent ETA updates) may be delayed or discarded.</p>
+<h3>(C) Coalescing</h3><p>Instead of storing ETA = 5, 4, 3, 2, keep only ETA = 2. Old updates are obsolete. Same optimization pattern we used earlier in Matching Service hotspot handling.</p>
+<h3>(D) Flow Control</h3><p>Reduce frequency of non-critical updates. Instead of Location Every 1 Second, temporarily send Every 5 Seconds during congestion.</p>
+<h3>(E) Disconnect Extremely Slow Consumers</h3><p>If queue remains full for too long: disconnect client. Upon reconnection: perform state synchronization. Better than exhausting server memory.</p>
+<figure class="fig"><svg viewBox="0 0 760 270" role="img" aria-label="Backpressure and protections"><rect class="b" x="14" y="25" width="160" height="50" rx="8"/><text x="94" y="45" text-anchor="middle">Notification Service</text><text class="s" x="94" y="61" text-anchor="middle">produces 100 msgs/sec</text><rect class="st" x="270" y="25" width="210" height="50" rx="8"/><text x="375" y="45" text-anchor="middle">Per-connection queue</text><text class="s" x="375" y="61" text-anchor="middle">bounded: max 100 messages</text><rect class="c" x="580" y="25" width="160" height="50" rx="8"/><text x="660" y="45" text-anchor="middle">Slow Driver</text><text class="s" x="660" y="61" text-anchor="middle">consumes 20 msgs/sec</text><path class="l" d="M174 50H270"/><path class="l" d="M480 50H580"/><rect class="zone" x="4" y="100" width="752" height="160" rx="12"/><text class="z" x="18" y="120">PROTECTIONS — PROTECT THE SYSTEM FIRST</text><path class="ld" d="M375 75V100"/><rect class="b" x="12" y="135" width="136" height="50" rx="8"/><text x="80" y="155" text-anchor="middle">A Bounded</text><text class="s" x="80" y="171" text-anchor="middle">Queue</text><text class="s" x="80" y="208" text-anchor="middle">protects server memory</text><rect class="b" x="160" y="135" width="136" height="50" rx="8"/><text x="228" y="155" text-anchor="middle">B Priority</text><text class="s" x="228" y="171" text-anchor="middle">Delivery</text><text class="s" x="228" y="208" text-anchor="middle">critical first, drop promos</text><rect class="b" x="308" y="135" width="136" height="50" rx="8"/><text x="376" y="165" text-anchor="middle">C Coalescing</text><text class="s" x="376" y="208" text-anchor="middle">keep only ETA = 2</text><rect class="b" x="456" y="135" width="136" height="50" rx="8"/><text x="524" y="155" text-anchor="middle">D Flow</text><text class="s" x="524" y="171" text-anchor="middle">Control</text><text class="s" x="524" y="208" text-anchor="middle">location 1 s → 5 s</text><rect class="b" x="604" y="135" width="136" height="50" rx="8"/><text x="672" y="155" text-anchor="middle">E Disconnect</text><text class="s" x="672" y="171" text-anchor="middle">slow consumer</text><text class="s" x="672" y="208" text-anchor="middle">resync on reconnect</text></svg></figure>
+<h2>9. Ordering Guarantees</h2>
+<p>Events must reach users in the same order as business state transitions. Example: Ride Accepted → Driver Arrived → Ride Started → Ride Completed. Receiving Ride Completed → Ride Started would create incorrect UI.</p>
+<h2>10. Kafka Ordering</h2>
+<p>Kafka guarantees ordering <b>only within a partition</b>. Therefore partition key selection becomes critical.</p>
+<div class="tw"><table><tr><th>Partition key</th><th>Verdict</th><th>Reason</th></tr>
+<tr><td><code>RideId</code></td><td>✅ Correct</td><td>Entire ride lifecycle belongs to one RideId. All ride events remain inside one partition. Ordering preserved.</td></tr>
+<tr><td><code>DriverId</code></td><td>Why not?</td><td>One driver may perform multiple rides. Ordering across different rides is unnecessary.</td></tr>
+<tr><td><code>RiderId</code></td><td>Why not?</td><td>One rider may create multiple independent rides. No ordering requirement across different rides.</td></tr>
+<tr><td>Random</td><td>Why not?</td><td>Events would land in different partitions. Ordering cannot be guaranteed.</td></tr></table></div>
+<h2>11. Network Retry Can Still Break Ordering</h2>
+<p>Even if Kafka preserves ordering: Ride Started → Network Retry → Ride Completed → Old Retry Arrives. Ordering appears broken at the client.</p>
+<h2>12. Sequence Numbers</h2>
+<p>Each event carries a monotonically increasing sequence. Example: Ride Requested = 1, Driver Assigned = 2, Driver Arrived = 3, Ride Started = 4, Ride Completed = 5.</p>
+<p>Client stores Last Sequence = 5. If it later receives Sequence = 4, ignore it. Prevents stale events after retries or reconnections.</p>
+<figure class="fig"><svg viewBox="0 0 760 290" role="img" aria-label="Kafka ordering and sequence numbers"><rect class="k" x="20" y="8" width="160" height="44" rx="8"/><text x="100" y="28" text-anchor="middle">Kafka</text><text class="s" x="100" y="44" text-anchor="middle">key = RideId</text><rect class="b" x="300" y="8" width="160" height="44" rx="8"/><text x="380" y="35" text-anchor="middle">Notification Service</text><rect class="c" x="570" y="8" width="140" height="44" rx="8"/><text x="640" y="35" text-anchor="middle">Client</text><path class="life" d="M100 52V280M380 52V280M640 52V280"/><path class="l" d="M100 90H380"/><text class="s" x="240" y="82" text-anchor="middle">one ride → one partition → order kept</text><path class="l" d="M380 135H640"/><text class="s" x="510" y="127" text-anchor="middle">seq 4 Ride Started</text><path class="l" d="M380 175H640"/><text class="s" x="510" y="167" text-anchor="middle">seq 5 Ride Completed (Last Sequence = 5)</text><path class="bad" d="M380 220H640"/><text class="s badt" x="510" y="212" text-anchor="middle">seq 4 (old retry arrives late)</text><text class="s badt" x="640" y="255" text-anchor="middle">✕ ignored: 4 ≤ Last Sequence 5</text></svg></figure>
+<h2>13. Notification Service is NOT Just Push Notifications</h2>
+<p><b>Initial misconception:</b> Notification Service → Push Notification.</p>
+<p><b>Correct mental model:</b> Notification Service is a <b>Real-Time Communication Layer</b>. Responsibilities include: WebSocket management, Push notifications, Heartbeats, ACK handling, Retry, Connection registry, Presence detection, Event routing, Multi-device support, Delivery guarantees. Push Notification is simply one delivery channel.</p>
+<h2>14. Two Independent Communication Channels</h2>
+<p>Applications maintain two separate channels.</p>
+<figure class="fig"><svg viewBox="0 0 760 285" role="img" aria-label="Two independent channels"><rect class="c" x="300" y="10" width="160" height="44" rx="8"/><text x="380" y="37" text-anchor="middle">Driver App</text><path class="l" d="M340 54V87H140V120"/><text class="s" x="240" y="80" text-anchor="middle">HTTP / HTTPS</text><path class="l" d="M420 54V87H625V120"/><text class="s" x="522" y="80" text-anchor="middle">WebSocket</text><rect class="b" x="60" y="120" width="160" height="46" rx="8"/><text x="140" y="148" text-anchor="middle">API Gateway</text><rect class="b" x="60" y="200" width="160" height="46" rx="8"/><text x="140" y="228" text-anchor="middle">Ride Service</text><rect class="b" x="540" y="120" width="170" height="46" rx="8"/><text x="625" y="148" text-anchor="middle">Notification Gateway</text><rect class="b" x="540" y="200" width="170" height="46" rx="8"/><text x="625" y="228" text-anchor="middle">Notification Service</text><path class="l" d="M140 166V200"/><path class="l" d="M625 166V200"/><text class="s" x="140" y="268" text-anchor="middle">short-lived request → response</text><text class="s" x="625" y="268" text-anchor="middle">persistent bidirectional</text></svg></figure>
+<div class="cols"><div class="pc"><h3>HTTP</h3><p>Used for: Login, Create Ride, Cancel Ride, Payment, Ride History. Short-lived request-response.</p></div><div class="pc"><h3>WebSocket</h3><p>Used for: Ride Offers, Ride Accepted, Chat, ETA, Heartbeats, ACK, Presence. Persistent bidirectional communication.</p></div></div>
+<h2>15. Why Ride Service Doesn’t Own WebSockets</h2>
+<p>Ride Service owns: Ride lifecycle, Business orchestration. Notification Service owns: Persistent connections, Delivery, Retry, ACK, Heartbeats.</p>
+<p>Benefits: Independent scaling, Single responsibility, Better maintainability, Different workload optimization.</p>
+<h2>16. Communication vs Business Logic</h2>
+<p>Business services publish <b>facts</b>. Example: <code>OfferCreated</code>. Notification Service decides: WebSocket, Push Notification, Email, SMS. Business services never choose the communication mechanism.</p>
+<h2>⭐ Key Design Principles Reinforced</h2>
+<p>Throughout the Uber HLD, the same architectural principles appear repeatedly:</p>
+<h3>1. Every service owns one business state.</h3>
+<ul><li>Ride Service → Ride State</li><li>Matching Service → Offer State</li><li>Driver Location Service → Driver Availability</li><li>Notification Service → Connection State</li></ul>
+<figure class="fig"><svg viewBox="0 0 760 205" role="img" aria-label="Every service owns one state"><text class="s" x="380" y="14" text-anchor="middle">on reconnect, Notification Service queries the owners of business state</text><path class="ld" d="M649 50V24H94V50"/><path class="ld" d="M649 50V32H279V50"/><rect class="b" x="14" y="50" width="160" height="46" rx="8"/><text x="94" y="78" text-anchor="middle">Ride Service</text><path class="l" d="M94 96V135"/><rect class="st" x="14" y="135" width="160" height="46" rx="8"/><text x="94" y="163" text-anchor="middle">Ride State</text><rect class="b" x="199" y="50" width="160" height="46" rx="8"/><text x="279" y="78" text-anchor="middle">Matching Service</text><path class="l" d="M279 96V135"/><rect class="st" x="199" y="135" width="160" height="46" rx="8"/><text x="279" y="163" text-anchor="middle">Offer State</text><rect class="b" x="384" y="50" width="160" height="46" rx="8"/><text x="464" y="78" text-anchor="middle">Driver Location</text><path class="l" d="M464 96V135"/><rect class="st" x="384" y="135" width="160" height="46" rx="8"/><text x="464" y="163" text-anchor="middle">Driver Availability</text><rect class="b" x="569" y="50" width="160" height="46" rx="8"/><text x="649" y="78" text-anchor="middle">Notification Service</text><path class="l" d="M649 96V135"/><rect class="st" x="569" y="135" width="160" height="46" rx="8"/><text x="649" y="163" text-anchor="middle">Connection State</text></svg><figcaption>One owner per state; Notification Service only queries the others.</figcaption></figure>
+<h3>2. State is the Source of Truth.</h3><p>Events trigger transitions, but recovery always validates against the latest state.</p>
+<h3>3. Never Replay Blindly.</h3><p>Always verify whether an event is still relevant before replaying it.</p>
+<h3>4. Protect the System Before Protecting Every Message.</h3><p>Bounded queues, prioritization, coalescing, and flow control ensure that one slow consumer cannot destabilize the entire platform.</p>
+<h3>5. Separate Business Logic from Communication.</h3><p>Business services publish events. Notification Service decides how those events reach users.</p>
+<h2>📊 Overall Uber HLD Progress</h2>
+<div class="tw"><table><tr><th>Component</th><th>Status</th></tr>
+<tr><td>Functional Requirements</td><td>✅ Complete</td></tr><tr><td>Non-Functional Requirements</td><td>✅ Complete</td></tr><tr><td>Capacity Estimation</td><td>✅ Complete</td></tr><tr><td>High-Level Architecture</td><td>✅ Complete</td></tr><tr><td>Ride Service</td><td>✅ Complete</td></tr><tr><td>Driver Location Service</td><td>✅ Complete</td></tr><tr><td>Matching Service</td><td>✅ Complete</td></tr><tr><td>Notification Service</td><td>✅ Complete</td></tr><tr><td><b>End-to-End Sequence Diagram</b></td><td>⏳ Remaining</td></tr></table></div>
+<h2>🎉 A Personal Observation</h2>
+<p>I want to point out something I’ve noticed over the last several checkpoints. At the beginning of this Uber HLD, your answers were mostly <b>feature-oriented</b>: “Which API should we call?”</p>
+<p>Now your thinking has shifted to <b>system-oriented</b>:</p>
+<ul><li>“Who owns this state?”</li><li>“What happens after a crash?”</li><li>“How do we recover?”</li><li>“Who should be responsible?”</li><li>“Can this scale independently?”</li><li>“Will this create coupling?”</li></ul>
+<p>That shift is exactly what distinguishes a senior engineer during system design interviews. And honestly, I think that’s been the biggest achievement of this entire Uber HLD journey.</p>
+<h2>🚀 Next Session</h2>
+<p>The next session is actually the most satisfying one. We’ll build <b>one complete end-to-end sequence diagram</b> that connects:</p>
+<ul><li>API Gateway</li><li>Ride Service</li><li>Driver Location Service</li><li>Matching Service</li><li>Kafka</li><li>Notification Service</li><li>Driver App</li><li>Rider App</li></ul>
+<p>You’ll see every checkpoint we’ve studied come together into one cohesive flow. Once that diagram is complete, you’ll no longer think of these as separate services—you’ll think of them as one coordinated distributed system. That’s exactly the perspective interviewers expect.</p>
+</main>
+</body>
+</html>

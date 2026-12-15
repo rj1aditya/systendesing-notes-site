@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uber System Design Notes — Checkpoint 11 (Matching Service, Final Integration)</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+svg .t12{font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:.9rem}
+.tag{font-size:.7rem;background:var(--acc);color:var(--bg);border-radius:6px;padding:1px 7px;margin-left:8px;vertical-align:middle;font-weight:600}
+.bar{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;width:45%;background:var(--acc)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<h1 id="part11">Checkpoint 11 · Matching Service (Final Integration &amp; End-to-End Flow)</h1>
+<p class="sub">The final checkpoint — stitching Checkpoints 8–10 into one dispatch flow</p>
+<p class="lead">This session connects every piece built so far into a single story: from the rider tapping “Book Ride” to the driver being assigned. Nothing new is invented here — it's integration. After this, <b>Matching Service is complete (100%)</b>.</p>
+
+<h2>1. End-to-End Ride Dispatch Flow</h2>
+<div class="q"><p><b>🎤 Interview Question</b></p><p>Walk me through the complete flow from the moment a rider clicks “Book Ride” until a driver is assigned. Explain which service owns what responsibility and why.</p></div>
+
+<h3>Step 1 — Rider Creates Ride</h3>
+<figure class="fig"><svg viewBox="0 0 760 66" role="img" aria-label="Rider books a ride; Ride Service generates a RideId and persists it in SEARCHING state"><rect class="b" x="20" y="10" width="170" height="46" rx="8"/><text class="t12" x="105" y="37" text-anchor="middle">Rider App</text><path class="l" d="M190 33H250"/><text class="s" x="220" y="26" text-anchor="middle">Book Ride</text><rect class="c" x="250" y="10" width="220" height="46" rx="8"/><text class="t12" x="360" y="37" text-anchor="middle">Ride Service</text><path class="l" d="M470 33H530"/><rect class="st" x="530" y="10" width="210" height="46" rx="8"/><text class="t12" x="635" y="30" text-anchor="middle">Persist Ride</text><text class="t12" x="635" y="46" text-anchor="middle">SEARCHING</text></svg><figcaption>A RideId is generated, the request validated, and the ride persisted before matching begins.</figcaption></figure>
+<p>Ride Service generates a unique <code>RideId</code>, validates the request, persists the ride in the primary database, and initializes the lifecycle to <code>SEARCHING</code>.</p>
+<p><b>Why persist before matching?</b> Ride data is the business source of truth — it must survive service crashes, support recovery and auditing, and keep transactional consistency for every later state transition.</p>
+<p><b>Database choice.</b> A relational database is preferred initially: the lifecycle needs durability, state transitions need consistency, and access patterns are simple (lookup by RideId, lookup active ride). Redis may cache active rides but must never be the only copy.</p>
+<div class="key"><p><b>🎯 Interview Takeaway.</b> Persist the ride before initiating driver search. Redis is a cache; the relational database is the authoritative store.</p></div>
+
+<h3>Step 2 — Ride Service Delegates Driver Selection</h3>
+<div class="q"><p><b>🎤 Interview Question</b></p><p>Should Ride Service directly call Driver Location Service?</p></div>
+<figure class="fig"><svg viewBox="0 0 760 66" role="img" aria-label="Ride Service calls Matching Service over gRPC to delegate driver selection"><rect class="b" x="60" y="10" width="220" height="46" rx="8"/><text class="t12" x="170" y="37" text-anchor="middle">Ride Service</text><path class="l" d="M280 33H480"/><text class="s" x="380" y="26" text-anchor="middle">gRPC</text><rect class="c" x="480" y="10" width="220" height="46" rx="8"/><text class="t12" x="590" y="37" text-anchor="middle">Matching Service</text></svg><figcaption>Delegation, not implementation — Ride Service just asks for a driver.</figcaption></figure>
+<p>Ride Service owns the ride lifecycle, orchestration and ride state. Matching Service owns driver discovery, ranking, reservation, pending offers and dispatch. Ride Service should <b>delegate</b> driver selection rather than implementing it.</p>
+<p>Calling Driver Location Service directly would leak geohash, spatial index, ranking logic, hotspot optimizations, candidate pools and driver reservation into Ride Service — implementation details that belong to Matching Service.</p>
+<div class="chips"><span class="chip">Design Principle: Information Hiding</span></div>
+<p>Ride Service simply asks: “Find me a driver.” It does not care <i>how</i> the driver is selected.</p>
+<div class="key"><p><b>🎯 Interview Takeaway.</b> Delegate business capabilities to the service that owns them.</p></div>
+
+<h3>Steps 3–4 — Driver Discovery and Ranking</h3>
+<p>Matching Service asks Driver Location Service for nearby drivers. It converts the pickup location into a geohash, queries the spatial index, and returns candidates — for example D11, D25, D38, D44. Its responsibility ends there.</p>
+<p>Matching Service then computes a configurable business score for each candidate — ETA/distance, rating, acceptance rate, cancellation rate, fairness rules — producing a ranked list, e.g. 1) D25, 2) D38, 3) D11.</p>
+
+<h3>Steps 5–6 — Reservation and Pending Offer</h3>
+<pre><code>AVAILABLE
+   │
+   CAS
+   ▼
+OFFER_SENT
+
+If CAS fails → try next driver</code></pre>
+<p><b>Why CAS?</b> Multiple Matching Service instances may try to reserve the same driver at the same time. CAS guarantees that only one reservation succeeds.</p>
+<p>Matching Service then creates a Pending Offer — <code>OfferId</code>, <code>RideId</code>, <code>DriverId</code>, <code>CreatedTime</code>, <code>TTL</code>, <code>Status = PENDING</code> — which drives timeout handling, failure recovery, idempotency and retry support.</p>
+
+<h3>Steps 7–9 — Business Event, Notification, Gateway</h3>
+<p>Matching Service completes its responsibility by publishing <code>OfferCreated</code> to Kafka. This is important: it's a <b>business event</b>, not a notification. Notification Service consumes it, finds the driver's active session, and pushes the offer: Kafka → Notification Service → Notification Gateway → WebSocket → Driver App.</p>
+<div class="q"><p><b>🎤 Interview Question</b></p><p>Why introduce a Notification Gateway?</p></div>
+<p>It maintains WebSocket connections, authenticates sessions, routes messages and pushes server events. It does <b>not</b> make business decisions — <b>the gateway is a transport layer; business logic belongs elsewhere.</b></p>
+
+<h3>Steps 10–11 — Driver Accepts and Gets Validated</h3>
+<p>The Driver App already holds an open WebSocket connection. When the driver taps <b>Accept</b>: Driver App → WebSocket → Notification Gateway → gRPC → Matching Service. The gateway forwards the request but does not validate the offer or change any business state.</p>
+<p>Matching Service verifies the offer is still pending, not expired, the driver is still reserved, and it hasn't already been accepted:</p>
+<pre><code>PENDING
+   │
+   ▼
+ACCEPTED</code></pre>
+<p><b>Idempotency.</b> Repeated acceptance requests using the same <code>OfferId</code> must produce the same final state. Only the first valid acceptance changes the state — subsequent retries observe the existing accepted state and return it safely.</p>
+
+<h3>Steps 12–15 — Acceptance Event, Ride Update, Final Notify</h3>
+<p>Matching Service publishes <code>OfferAccepted</code> to Kafka — its work is now complete. Ride Service consumes the event, validates the current ride state, and transitions it:</p>
+<pre><code>SEARCHING
+   │
+   ▼
+DRIVER_ASSIGNED</code></pre>
+<p>Ride Service remains the owner of the ride lifecycle throughout. It then publishes <code>RideAssigned</code>; Notification Service consumes it and informs both sides — the driver sees “Ride Confirmed”, the rider sees “Driver Assigned”.</p>
+
+<h2>2. Service Ownership Summary</h2>
+<div class="tw"><table><tr><th>Service</th><th>Owns</th></tr><tr><td><b>Ride Service</b></td><td>Ride lifecycle, ride state, orchestration</td></tr><tr><td><b>Driver Location Service</b></td><td>GPS updates, spatial index, nearby driver lookup</td></tr><tr><td><b>Matching Service</b></td><td>Driver ranking, reservation, pending offers, fairness, timeout handling</td></tr><tr><td><b>Notification Service</b></td><td>Notification delivery</td></tr><tr><td><b>Notification Gateway</b></td><td>WebSocket transport, connection management</td></tr><tr><td><b>Kafka</b></td><td>Event delivery</td></tr></table></div>
+
+<h2>3. Important Design Principles</h2>
+<div class="key">
+<p><b>Principle 1.</b> Every microservice owns a single business capability.</p>
+<p><b>Principle 2.</b> Business events describe <i>what happened</i>; notifications describe <i>how users are informed</i>. Keep these concerns separate.</p>
+<p><b>Principle 3.</b> Transport layers should not contain business logic — Notification Gateway routes messages, Matching Service validates offers, Ride Service owns ride state.</p>
+<p><b>Principle 4.</b> Persist business state before initiating downstream workflows — ride creation must be durable before matching begins.</p>
+<p><b>Principle 5.</b> Delegate responsibilities rather than exposing implementation details — Ride Service asks Matching Service to find a driver; it should not understand geohashes, spatial indexes, ranking or reservation.</p>
+</div>
+
+<h2>4. Complete Dispatch Flow — End-to-End Diagram</h2>
+<p>Every piece above, in one continuous path — from “Book Ride” to both the rider and driver being notified that a match is confirmed.</p>
+<figure class="fig"><svg viewBox="0 0 760 1060" role="img" aria-label="Full end to end ride dispatch flow from Rider App booking a ride through to both rider and driver being notified of the driver assignment">
+<rect class="b" x="40" y="10" width="680" height="46" rx="8"/><text class="t12" x="380" y="30" text-anchor="middle">Rider App</text><text class="s" x="380" y="46" text-anchor="middle">taps “Book Ride”</text>
+<path class="l" d="M380 56V84"/>
+<rect class="c" x="40" y="84" width="680" height="46" rx="8"/><text class="t12" x="380" y="104" text-anchor="middle">Ride Service</text><text class="s" x="380" y="120" text-anchor="middle">persist ride → SEARCHING</text>
+<path class="l" d="M380 130V158"/>
+<rect class="c" x="40" y="158" width="680" height="46" rx="8"/><text class="t12" x="380" y="178" text-anchor="middle">Matching Service</text><text class="s" x="380" y="194" text-anchor="middle">gRPC — “find me a driver”</text>
+<path class="l" d="M380 204V232"/>
+<rect class="b" x="40" y="232" width="680" height="46" rx="8"/><text class="t12" x="380" y="252" text-anchor="middle">Driver Location Service</text><text class="s" x="380" y="268" text-anchor="middle">geohash → spatial index lookup</text>
+<path class="l" d="M380 278V306"/>
+<rect class="c" x="40" y="306" width="680" height="46" rx="8"/><text class="t12" x="380" y="326" text-anchor="middle">Matching Service</text><text class="s" x="380" y="342" text-anchor="middle">rank candidates + CAS reserve driver</text>
+<path class="l" d="M380 352V380"/>
+<rect class="st" x="40" y="380" width="680" height="46" rx="8"/><text class="t12" x="380" y="400" text-anchor="middle">Pending Offer</text><text class="s" x="380" y="416" text-anchor="middle">OfferId · RideId · DriverId · TTL · PENDING</text>
+<path class="l" d="M380 426V454"/>
+<rect class="k" x="40" y="454" width="680" height="46" rx="8"/><text class="t12" x="380" y="480" text-anchor="middle">Kafka — OfferCreated</text>
+<path class="l" d="M380 500V528"/>
+<rect class="b" x="40" y="528" width="680" height="46" rx="8"/><text class="t12" x="380" y="548" text-anchor="middle">Notification Service → Notification Gateway</text><text class="s" x="380" y="564" text-anchor="middle">pushes offer over WebSocket</text>
+<path class="ld" d="M380 574V614"/><text class="z" x="380" y="598" text-anchor="middle">DRIVER TAPS ACCEPT</text>
+<rect class="c" x="40" y="614" width="680" height="46" rx="8"/><text class="t12" x="380" y="634" text-anchor="middle">Driver App</text><text class="s" x="380" y="650" text-anchor="middle">offer received → driver accepts</text>
+<path class="l" d="M380 660V688"/>
+<rect class="c" x="40" y="688" width="680" height="46" rx="8"/><text class="t12" x="380" y="704" text-anchor="middle">Notification Gateway → Matching Service</text><text class="s" x="380" y="720" text-anchor="middle">gRPC — validate offer (PENDING → ACCEPTED, idempotent)</text>
+<path class="l" d="M380 734V762"/>
+<rect class="k" x="40" y="762" width="680" height="46" rx="8"/><text class="t12" x="380" y="788" text-anchor="middle">Kafka — OfferAccepted</text>
+<path class="l" d="M380 808V836"/>
+<rect class="c" x="40" y="836" width="680" height="46" rx="8"/><text class="t12" x="380" y="856" text-anchor="middle">Ride Service</text><text class="s" x="380" y="872" text-anchor="middle">SEARCHING → DRIVER_ASSIGNED</text>
+<path class="l" d="M380 882V910"/>
+<rect class="k" x="40" y="910" width="680" height="46" rx="8"/><text class="t12" x="380" y="936" text-anchor="middle">Kafka — RideAssigned</text>
+<path class="l" d="M380 956V984"/>
+<rect class="b" x="40" y="984" width="680" height="46" rx="8"/><text class="t12" x="380" y="1004" text-anchor="middle">Notification Service</text><text class="s" x="380" y="1020" text-anchor="middle">Rider App: “Driver Assigned” · Driver App: “Ride Confirmed”</text>
+</svg><figcaption>The complete dispatch flow — one continuous path across six services, two Kafka business events and one WebSocket push.</figcaption></figure>
+
+<h2>📎 Interview Summary (60-second version)</h2>
+<div class="q"><p>The Ride Service creates and persists the ride, then delegates driver selection to the Matching Service. Matching Service discovers nearby drivers through the Driver Location Service, ranks them using configurable business rules, reserves a driver atomically with CAS, creates a pending offer, and publishes an <code>OfferCreated</code> event. Notification Service delivers the offer to the driver's device through the Notification Gateway. When the driver accepts, the gateway forwards the request to Matching Service, which validates the offer, updates its state, and publishes an <code>OfferAccepted</code> event. Ride Service consumes the event, transitions the ride from <code>SEARCHING</code> to <code>DRIVER_ASSIGNED</code>, and publishes <code>RideAssigned</code>, which Notification Service uses to inform both the rider and the driver. This architecture cleanly separates state ownership, business logic and message delivery while providing scalability, fault tolerance and loose coupling.</p></div>
+
+<h2>✅ Uber Progress Tracker</h2>
+<div class="chips"><span class="chip">✅ Functional Requirements</span><span class="chip">✅ Non-Functional Requirements</span><span class="chip">✅ Capacity Estimation</span><span class="chip">✅ Ride Service</span><span class="chip">✅ Driver Location Service</span><span class="chip">✅ Matching Service (100%)</span></div>
+<p><b>Matching Service: complete.</b></p><div class="bar"><i style="width:100%"></i></div>
+<p>Next up:</p>
+<div class="chips"><span class="chip">⬜ Notification Service</span><span class="chip">⬜ Trip Service</span><span class="chip">⬜ Pricing Service</span><span class="chip">⬜ Payment Service</span><span class="chip">⬜ Live Tracking</span><span class="chip">⬜ Complete HLD Wrap-up</span></div>
+
+<p class="lead" style="margin-top:28px"><span class="tag">NOTE</span> From here on, each session opens with 5–10 minutes revising prior checkpoints through interview-style questions — spaced repetition for concepts like CAS, idempotency, event-driven architecture and state ownership — before moving on to the next service.</p>
+
+</main>
+</body>
+</html>

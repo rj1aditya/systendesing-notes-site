@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AWS IAM: The Bouncer Notes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Nunito:wght@400;700&display=swap">
+<style>
+:root{--bg:#F6F3FF;--card:#fff;--ink:#1E1B3A;--mute:#5C5880;--line:#D9D2EE;--vio:#6C3BD1;--yel:#FFC93C;--ok:#1B8F5F;--no:#D63A41;--okbg:#DDF5EA;--nobg:#FBE0E1;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17142B;--card:#221E3E;--ink:#EEEAFB;--mute:#B0AAD3;--line:#3A3462;--vio:#A98BFF;--yel:#FFD25E;--ok:#4FD39A;--no:#FF7479;--okbg:#17382F;--nobg:#42202A;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17142B;--card:#221E3E;--ink:#EEEAFB;--mute:#B0AAD3;--line:#3A3462;--vio:#A98BFF;--yel:#FFD25E;--ok:#4FD39A;--no:#FF7479;--okbg:#17382F;--nobg:#42202A;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 Nunito,system-ui,sans-serif}
+h1,h2,h3,button,.h{font-family:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 70px}
+h1{font-size:clamp(2.1rem,7vw,3.4rem);line-height:1.05;letter-spacing:-.02em;margin:.1em 0 .25em}
+h2{font-size:1.65rem;margin:0 0 6px;letter-spacing:-.01em}
+.sub{color:var(--mute);max-width:56ch;margin:0 0 22px}
+section{margin-top:50px}
+.card{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:18px}
+.hero{border-color:var(--vio)}
+button{font:600 .95rem "Bricolage Grotesque",sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 13px;cursor:pointer;text-align:left}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button[aria-pressed="true"]{border-color:var(--vio);background:var(--vio);color:#fff}
+:root[data-theme="dark"] button[aria-pressed="true"],:root:not([data-theme="light"]) button[aria-pressed="true"]{color:#17142B}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+.lab{font:700 .95rem "Bricolage Grotesque",sans-serif;margin:14px 0 2px}
+.pol button{display:block;width:100%}.pol small{display:block;font:400 .82rem Nunito,sans-serif;opacity:.85}
+.pols{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.tk{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-radius:10px;background:var(--bg);margin:6px 0;font-size:.95rem}
+.tk b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--line);font:700 .8rem "Bricolage Grotesque",sans-serif}
+.tk.y b{background:var(--ok);color:#fff}.tk.n b{background:var(--no);color:#fff}.tk.s b{background:var(--vio);color:#fff}
+.pop{animation:pop .35s ease both}@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.stamp{display:inline-block;font:700 1.5rem "Bricolage Grotesque",sans-serif;border:4px solid;border-radius:10px;padding:2px 14px;transform:rotate(-3deg);margin-top:8px}
+.stamp.ok{color:var(--ok);background:var(--okbg)}.stamp.no{color:var(--no);background:var(--nobg)}
+pre{margin:0;background:var(--bg);border-radius:12px;padding:12px 8px;overflow-x:auto;font:600 .88rem/1.9 ui-monospace,Menlo,monospace}
+pre span{display:block;padding:0 10px;border-radius:7px;cursor:pointer;white-space:pre}
+pre span.on{background:var(--yel);color:#1E1B3A}
+.say{margin-top:10px;border-left:6px solid var(--yel);padding:6px 12px;background:var(--bg);border-radius:0 10px 10px 0;min-height:3.4em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.grid .card h3{margin:0 0 4px;font-size:1.1rem}.grid p{margin:4px 0;font-size:.95rem}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+@media(max-width:620px){.flow{grid-template-columns:1fr}}
+.fn{border:2px dashed var(--line);border-radius:12px;padding:10px;text-align:center;font:600 .95rem "Bricolage Grotesque",sans-serif;transition:all .3s}
+.fn small{display:block;font:400 .8rem Nunito,sans-serif;color:var(--mute)}
+.fn.on{border:2px solid var(--vio);background:var(--vio);color:#fff}.fn.on small{color:#fff}
+.fn.bad{border:2px solid var(--no);background:var(--no);color:#fff}.fn.bad small{color:#fff}
+.fn.good{border:2px solid var(--ok);background:var(--ok);color:#fff}.fn.good small{color:#fff}
+.fq{width:100%;margin:6px 0}.fq .a{display:none;margin-top:8px;font:400 .95rem Nunito,sans-serif;color:var(--mute)}.fq[aria-expanded="true"] .a{display:block}
+.chk label{display:flex;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.chk input{width:20px;height:20px;margin-top:4px;accent-color:var(--vio);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips i{font-style:normal;border:2px dashed var(--line);border-radius:99px;padding:2px 12px;color:var(--mute);font-size:.9rem}
+.model{display:flex;flex-direction:column;align-items:center;gap:2px;font:600 1rem "Bricolage Grotesque",sans-serif}
+.model span{background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:4px 16px}.model em{font-style:normal;color:var(--vio)}
+.bub{max-width:88%;padding:8px 12px;border-radius:14px;margin:6px 0;font-size:.95rem}.bub.a{background:var(--bg);border:2px solid var(--line)}.bub.b{border:2px solid var(--vio);background:var(--card);margin-left:auto}
+.big{border-left:8px solid var(--yel);background:var(--card);border-radius:0 14px 14px 0;padding:14px 18px;font:600 1.1rem/1.5 "Bricolage Grotesque",sans-serif;margin:18px 0}
+table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{border:1px solid var(--line);padding:7px 10px;text-align:left}th{background:var(--bg);font-family:"Bricolage Grotesque",sans-serif}
+.sc{overflow-x:auto}.card+.card{margin-top:14px}.card h3{margin:0 0 6px;font-size:1.15rem}pre.code{white-space:pre;line-height:1.6}
+.mf{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0;font:600 .9rem "Bricolage Grotesque",sans-serif}.mf span{background:var(--bg);border:2px solid var(--line);border-radius:9px;padding:2px 10px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>IAM is just a bouncer with a very strict list</h1>
+<p class="sub">Dry topic, simple idea. Instead of reading JSON for an hour, play with it. Start with the one rule that explains most of IAM: <b>everyone is denied until someone says yes.</b></p>
+
+<div class="card hero">
+<h2>Can Aditya do it?</h2>
+<p class="sub" style="margin-bottom:6px">Aditya is a brand-new IAM user. Switch policies on, then pick something he tries to do.</p>
+<div class="lab">1. Attach policies</div>
+<div class="pols pol" id="pols"></div>
+<div class="lab">2. Aditya tries to&hellip;</div>
+<div class="row" id="acts"></div>
+<div id="out" aria-live="polite"><div class="tk"><b>?</b>Pick an action above to see how AWS decides.</div></div>
+</div>
+<p class="sub" style="margin-top:10px;font-size:.9rem">Try this: with A and B both on, try <code>s3:DeleteBucket</code>. Allow says yes, Deny says no, and Deny wins.</p>
+
+<section><h2>The anatomy of a policy</h2>
+<p class="sub">A policy is a rule book written in JSON. Only five lines matter. Tap each one.</p>
+<div class="card"><pre id="js" role="group" aria-label="Policy JSON"></pre><div class="say" id="say" aria-live="polite">Tap a line to hear it in plain English.</div></div>
+<p class="sub" style="margin-top:10px">Wildcards save you typing: <code>ec2:*</code> means every EC2 action, and <code>*</code> as a resource means everything. Never list 500 ARNs when one star will do.</p></section>
+
+<section><h2>Three flavours of policy</h2>
+<p class="sub">Policies attach to <b>Users, Groups and Roles</b>, not just users.</p>
+<div class="grid">
+<div class="card"><h3>AWS managed</h3><p>Ready-made, like off-the-rack clothes.</p><p><code>AmazonS3ReadOnlyAccess</code>, <code>AdministratorAccess</code>. Just attach.</p></div>
+<div class="card"><h3>Customer managed</h3><p>Tailor-made by you, reusable.</p><p>Needed when the company wants read-only on <i>one</i> bucket and AWS has nothing for that.</p></div>
+<div class="card"><h3>Inline</h3><p>A sticky note on one identity.</p><p>One special user, one special permission. Cannot be reused.</p></div>
+</div></section>
+
+<section id="roles"><h2>Roles, step by step</h2>
+<p class="sub">The hardest idea in IAM. Almost everyone asks: &ldquo;If we already have Users, why do we need Roles?&rdquo; Build the intuition first, with no AWS at all.</p>
+<div class="card"><h3>Step 1: Who needs an ID card?</h3>
+<p>In your office, Aditya, Rahul and the Manager need ID cards. The printer and the coffee machine do not, because they are not people. Tap each one to see how AWS thinks.</p>
+<div class="row" id="who"><button data-t="p">Aditya</button><button data-t="p">Rahul</button><button data-t="p">Manager</button><button data-t="p">DevOps Engineer</button><button data-t="o">Printer</button><button data-t="o">Coffee machine</button><button data-t="s">EC2</button><button data-t="s">Lambda</button><button data-t="s">ECS</button><button data-t="s">CloudFormation</button></div>
+<div class="say" id="whos">Tap a name.</div>
+<p>Should we create an IAM User with <code>username: ec2-server</code> and a password? No. That would be terrible.</p></div>
+<div class="card"><h3>Step 2: The problem</h3>
+<p>Your C++ app runs on an EC2 instance and needs to read images from S3.</p>
+<pre class="code">ReadFromS3("photos/image.jpg");</pre>
+<div class="bub a"><b>AWS:</b> Who are you?</div>
+<div class="bub b"><b>EC2:</b> I&rsquo;m&hellip; an EC2 instance.</div>
+<div class="bub a"><b>AWS:</b> Fine. But what permissions do you have?</div>
+<p>EC2 has no identity by default, so how can AWS trust it?</p></div>
+<div class="card" style="border-color:var(--no)"><h3>The bad solution: keys in your app</h3>
+<pre class="code">AWS_ACCESS_KEY = "AKIA..."
+AWS_SECRET_KEY = "abcd..."</pre>
+<p>People stored these in a config file, an environment variable or the source code, so the app signs in as an IAM User.</p>
+<p><b>What&rsquo;s wrong?</b> If someone hacks the server, they steal both keys and can reach your AWS account from anywhere. Very dangerous.</p></div>
+<div class="card" style="border-color:var(--ok)"><h3>Step 3: AWS&rsquo;s solution, the Role</h3>
+<p>Instead of a username and password, create a role, for example <code>S3ReadRole</code> with permission to read an S3 bucket, and attach it to the EC2 instance.</p>
+<div class="mf"><span>EC2</span>&rarr;<span>S3ReadRole</span>&rarr;<span>S3 bucket</span></div>
+<p>No username, no password, no access key, no secret key.</p>
+<p><b>What happens at boot:</b> AWS knows this EC2 has <code>S3ReadRole</code>. EC2 asks, &ldquo;Can I use my role?&rdquo; AWS checks and says yes, then issues <b>temporary credentials</b>. The AWS SDK uses them automatically. You never see them, never store them, and AWS keeps rotating them.</p></div>
+<h3 style="margin:26px 0 4px">Step 4: A role is a costume</h3>
+<p class="sub">EC2 has no username and Lambda has no password. A <b>role</b> is a set of temporary permissions a service puts on, like a costume. The <b>trust policy</b> decides who may wear it. Watch both cases.</p>
+<div class="card">
+<div class="row"><button id="rE" aria-pressed="true">EC2 starts up</button><button id="rL" aria-pressed="false">Lambda tries the same role</button></div>
+<div class="flow" id="flow"></div>
+<div class="say" id="rsay">Press a button to run it.</div>
+<div class="grid" style="margin-top:14px">
+<div class="card" style="border-color:var(--no)"><h3>Bad: access keys in code</h3><p>A leaked GitHub repo is game over. Keys live forever.</p></div>
+<div class="card" style="border-color:var(--ok)"><h3>Good: role</h3><p>Short-lived credentials, rotated automatically, nothing to leak.</p></div>
+</div>
+</div>
+<div class="card"><h3>The visitor pass</h3>
+<p>You visit a bank. You are not an employee, so they do not make you an employee ID. They give you a <b>visitor pass</b>: meeting room yes, vault no. When you leave, the pass expires. That is a role: a <b>temporary set of permissions</b>.</p></div>
+<div class="card"><h3>User vs Role</h3><div class="sc"><table>
+<tr><th>IAM User</th><th>IAM Role</th></tr>
+<tr><td>Used by people</td><td>Used by AWS services or temporary identities</td></tr>
+<tr><td>Long-term credentials (password or access keys, if configured)</td><td>No long-term credentials</td></tr>
+<tr><td>Exists permanently until deleted</td><td>Assumed when needed</td></tr>
+<tr><td>You log in as a user</td><td>Services assume a role</td></tr></table></div></div>
+<div class="card"><h3>Why &ldquo;assume&rdquo; a role?</h3>
+<p>&ldquo;EC2 assumes a role&rdquo; means EC2 temporarily uses the permissions defined by that role. The role does <b>not</b> become an EC2.</p>
+<div class="mf"><span>EC2</span>&rarr;<span>requests role</span>&rarr;<span>AWS verifies it&rsquo;s allowed</span>&rarr;<span>temporary credentials</span></div></div>
+<div class="card"><h3>Your C++ example</h3>
+<pre class="code">Aws::S3::S3Client client;
+client.GetObject(...);</pre>
+<p>No access key, no secret key. The AWS SDK asks, &ldquo;Is this EC2 attached to a role?&rdquo; If yes, it fetches temporary credentials, signs the request and calls S3. From your app&rsquo;s view, it just works.</p></div>
+<div class="card"><h3>Roles you will actually meet</h3>
+<div class="mf"><span>EC2</span>&rarr;<span>S3ReadRole</span>&rarr;<span>S3</span></div>
+<div class="mf"><span>Lambda</span>&rarr;<span>DynamoDBWriteRole</span>&rarr;<span>DynamoDB</span></div>
+<div class="mf"><span>ECS Task</span>&rarr;<span>SecretsRole</span>&rarr;<span>Secrets Manager</span></div>
+<div class="chips" style="margin-top:8px"><i>EC2 reads S3</i><i>Lambda writes DynamoDB</i><i>ECS reads Secrets Manager</i><i>CloudFormation creates resources</i><i>GitHub Actions deploys</i></div></div>
+<div class="big">An IAM User represents a person. An IAM Role represents a set of temporary permissions that can be assumed by AWS services, applications, or other trusted identities.</div>
+<div class="card" style="border-color:var(--vio)"><h3>Your turn: the interview question</h3>
+<p>Your EC2 instance must read from S3 and write logs to CloudWatch. Which do you choose, and why?</p>
+<div class="row"><button id="o1">1. Make an IAM User and store its keys on the EC2</button><button id="o2">2. Attach an IAM Role to the EC2</button></div>
+<div class="say" id="ores" aria-live="polite">Pick one, and say your reasoning out loud first.</div></div>
+<div class="card"><h3>Principle of least privilege</h3>
+<p>Never hand out <code>AdministratorAccess</code> unless truly necessary. Give only what the job needs, such as read, start or stop. If delete isn&rsquo;t required, don&rsquo;t grant it.</p></div>
+</section>
+
+<section><h2>Habits that keep you safe</h2>
+<p class="sub">Tick the ones you could explain out loud.</p>
+<div class="card chk" id="bp"></div></section>
+
+<section><h2>Interview flashcards</h2>
+<p class="sub">Answer in your head first, then tap to check.</p>
+<div id="qs"></div></section>
+
+<section><h2>The whole thing in one picture</h2>
+<div class="card"><div class="model"><span>Identity: User, Group or Role</span><em>&darr;</em><span>Policy</span><em>&darr;</em><span>Allow or Deny</span><em>&darr;</em><span>Action on a Resource</span></div></div>
+<p class="lab">Skip these for now</p>
+<div class="chips"><i>Every ARN format</i><i>Condition keys</i><i>Permission boundaries</i><i>Service control policies</i><i>Session policies</i><i>Resource-based policies</i></div>
+<p class="sub" style="margin-top:14px">Understand this flow and you already have most of the IAM a backend engineer uses. Next stop: EC2.</p></section>
+</main>
+<script>
+var $=function(i){return document.getElementById(i)};
+var P=[{n:"A",e:"Allow",a:"s3:*",r:"*",on:1},{n:"B",e:"Deny",a:"s3:DeleteBucket",r:"*",on:1},{n:"C",e:"Allow",a:"ec2:StartInstances",r:"instance/i-abcd",on:0}];
+var A=[{a:"s3:GetObject",r:"bucket/company-backup"},{a:"s3:DeleteBucket",r:"bucket/company-backup"},{a:"ec2:StartInstances",r:"instance/i-abcd"},{a:"ec2:StartInstances",r:"instance/i-9999"},{a:"ec2:TerminateInstances",r:"instance/i-abcd"}];
+var sel=null;
+function mt(p,v){return new RegExp("^"+p.replace(/[.+?^${}()|[\]\\]/g,"\\$&").replace(/\*/g,".*")+"$").test(v)}
+$("pols").innerHTML=P.map(function(p,i){return "<button data-i='"+i+"' aria-pressed='"+!!p.on+"'>Policy "+p.n+": "+p.e+" <small>"+p.a+" on "+(p.r==="*"?"everything":p.r)+"</small></button>"}).join("");
+$("acts").innerHTML=A.map(function(x,i){return "<button data-i='"+i+"' aria-pressed='false'>"+x.a+"<small style='display:block;font:400 .78rem Nunito,sans-serif'>"+x.r+"</small></button>"}).join("");
+function judge(){if(sel===null)return;var x=A[sel],al=[],dn=[];P.forEach(function(p){if(p.on&&mt(p.a,x.a)&&mt(p.r,x.r))(p.e==="Allow"?al:dn).push(p.n)});
+var v=dn.length?["no","Explicit Deny wins over any Allow."]:al.length?["ok","An Allow matched and nothing denied it."]:["no","No Allow matched, so Default Deny stays."];
+var h="<div class='tk s pop'><b>1</b>Start: everything is denied.</div>";
+h+="<div class='tk "+(al.length?"y":"n")+" pop' style='animation-delay:.25s'><b>2</b>Any matching Allow? "+(al.length?"Yes, policy "+al.join(", ")+".":"No.")+"</div>";
+h+="<div class='tk "+(dn.length?"n":"y")+" pop' style='animation-delay:.5s'><b>3</b>Any matching explicit Deny? "+(dn.length?"Yes, policy "+dn.join(", ")+".":"No.")+"</div>";
+h+="<div class='pop' style='animation-delay:.75s'><span class='stamp "+v[0]+"'>"+(v[0]==="ok"?"ALLOWED":"DENIED")+"</span> <span>"+v[1]+"</span></div>";$("out").innerHTML=h}
+$("pols").onclick=function(e){var b=e.target.closest("button");if(!b)return;var p=P[b.dataset.i];p.on=p.on?0:1;b.setAttribute("aria-pressed",!!p.on);judge()};
+$("acts").onclick=function(e){var b=e.target.closest("button");if(!b)return;sel=+b.dataset.i;[].forEach.call($("acts").children,function(c){c.setAttribute("aria-pressed",c===b)});judge()};
+
+var J=[["{",0,"Tap a line to hear it in plain English."],["  \"Version\": \"2012-10-17\",","Version","Not your policy’s version. It is the edition of AWS’s policy language. Almost every policy uses this exact date, so just remember it."],["  \"Statement\": [","Statement","A policy holds one or many rules. Each rule is a statement."],["    \"Effect\": \"Allow\",","Effect","The thumbs up or thumbs down. Only two values exist: Allow or Deny."],["    \"Action\": \"s3:GetObject\",","Action","The verb: what operation is being done. “Read an object from S3.”"],["    \"Resource\": \"*\"","Resource","The noun: on which thing, written as an ARN. The star means everything. Read aloud: allow reading objects from any bucket."],["  ]",0,"The statement list closes here."],["}",0,"The end of the policy."]];
+$("js").innerHTML=J.map(function(l,i){return "<span tabindex='0' role='button' data-i='"+i+"'>"+l[0].replace(/ /g,"\u00a0")+"</span>"}).join("");
+function say(i){[].forEach.call($("js").children,function(c,j){c.classList.toggle("on",j===i)});var l=J[i];$("say").innerHTML=(l[1]?"<b>"+l[1]+".</b> ":"")+l[2]}
+$("js").onclick=function(e){var s=e.target.closest("span");if(s)say(+s.dataset.i)};
+$("js").onkeydown=function(e){var s=e.target.closest("span");if(s&&(e.key==="Enter"||e.key===" ")){e.preventDefault();say(+s.dataset.i)}};
+
+var F=[["EC2","boots up"],["Trust policy","who may wear this role?"],["Temporary credentials","short-lived, auto-rotated"],["S3","read access works"]],rt=0;
+$("flow").innerHTML=F.map(function(f){return "<div class='fn'>"+f[0]+"<small>"+f[1]+"</small></div>"}).join("");
+var red=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function runRole(lambda){var my=++rt,n=$("flow").children;$("rE").setAttribute("aria-pressed",!lambda);$("rL").setAttribute("aria-pressed",lambda);
+[].forEach.call(n,function(c){c.className="fn"});n[0].firstChild.nodeValue=lambda?"Lambda":"EC2";n[0].lastChild.textContent=lambda?"asks to assume the role":"asks to assume the role";
+var msgs=[lambda?"Lambda sends an AssumeRole request.":"EC2 sends an AssumeRole request.",lambda?"The trust policy only lists EC2, so Lambda is refused. No credentials are issued.":"The trust policy lists EC2, so the request is accepted.","AWS issues temporary credentials. You never manage them.","EC2 reads S3 without any key stored in your code."];
+var stop=lambda?2:4,i=0;(function next(){if(my!==rt)return;if(i>=stop)return;var c=n[i];c.className="fn "+(lambda&&i===1?"bad":(i===3?"good":"on"));$("rsay").textContent=msgs[i];i++;if(i<stop)setTimeout(next,red?0:1200)})();
+if(red)for(var k=0;k<stop;k++){n[k].className="fn "+(lambda&&k===1?"bad":(k===3?"good":"on"));$("rsay").textContent=msgs[stop-1]}}
+$("rE").onclick=function(){runRole(false)};$("rL").onclick=function(){runRole(true)};
+
+var B=["Never use the root user for daily work.","Turn on MFA for the root user.","Create individual IAM users, not shared logins.","Use groups to manage permissions.","Prefer roles over access keys.","Avoid long-lived access keys.","Follow least privilege: if delete is not needed, do not grant it.","Review unused permissions regularly.","Use AWS managed policies where possible.","Write custom policies only when necessary."];
+$("bp").innerHTML=B.map(function(b){return "<label><input type='checkbox'><span>"+b+"</span></label>"}).join("");
+var Q=[["What is the difference between an IAM User and an IAM Role?","A user is for a person or app with long-lived credentials. A role gives temporary permissions to whoever assumes it, usually AWS services, with no permanent keys."],["What is Default Deny?","Everything is denied until a policy explicitly allows it. A new user can do nothing."],["What if an Allow and a Deny both match?","Deny wins, always. Explicit Deny beats Allow."],["Why should EC2 use a role instead of access keys?","The role hands out temporary credentials that AWS rotates for you. Nothing sits in the code to leak."],["Managed vs customer managed vs inline policy?","Managed: made by AWS, reusable. Customer managed: made by you, reusable. Inline: stuck to one identity, not reusable."]];
+$("qs").innerHTML=Q.map(function(q){return "<button class='fq' aria-expanded='false'>"+q[0]+"<div class='a'>"+q[1]+"</div></button>"}).join("");
+$("qs").onclick=function(e){var b=e.target.closest(".fq");if(b)b.setAttribute("aria-expanded",b.getAttribute("aria-expanded")!=="true")};
+var W={p:" is a person, so give them an IAM User.",s:" is not a human, so it gets a Role, never a username and password.",o:" is not a person, so no employee ID. In AWS, things like this get a Role."};
+$("who").onclick=function(e){var b=e.target.closest("button");if(b)$("whos").innerHTML="<b>"+b.textContent+"</b>"+W[b.dataset.t]};
+var OR={o1:"Not a good idea. Keys would sit in a config file, environment variable or source code, so one hacked server or leaked repo exposes them for use from anywhere. They are long-lived, so you must rotate them yourself.",o2:"Right. The role gives EC2 temporary credentials that AWS rotates for you, so nothing secret is stored on the machine. Attach one role with just two permissions (read the S3 bucket, write CloudWatch logs), which is least privilege. The SDK picks the credentials up with no code change."};
+["o1","o2"].forEach(function(i){$(i).onclick=function(){$("ores").textContent=OR[i];$("o1").setAttribute("aria-pressed",i==="o1");$("o2").setAttribute("aria-pressed",i==="o2")}});
+</script>
+</body>
+</html>

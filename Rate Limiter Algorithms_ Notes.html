@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rate Limiter Algorithms: Notes</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<style>pre{background:#0f172a!important;color:#e2e8f0!important;border-left:4px solid #a78bfa;border-radius:10px;padding:.8rem 1rem;overflow-x:auto}.tc{color:#64748b;font-style:italic}.ts{color:#fbbf24}.tk{color:#f472b6;font-weight:600}.tt{color:#22d3ee}.tn{color:#fb923c}:not(pre)>code{background:#7c3aed1f;color:#7c3aed;padding:.05rem .35rem;border-radius:5px}h2{padding:.35rem .7rem;border-left:6px solid var(--qc,#7c3aed);border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--qc,#7c3aed) 18%,transparent),transparent)}h2:nth-of-type(1){--qc:#16a34a}h2:nth-of-type(2){--qc:#2563eb}h2:nth-of-type(3){--qc:#ea580c}h2:nth-of-type(4){--qc:#0d9488}h2:nth-of-type(5){--qc:#7c3aed}h2:nth-of-type(6){--qc:#db2777}h2:nth-of-type(7){--qc:#4f46e5}.say{background:#16a34a1f;border-left:4px solid #16a34a;padding:.5rem .8rem;border-radius:8px}@media (prefers-color-scheme:dark){:root:not([data-theme='light']) :not(pre)>code{color:#c4b5fd}}:root[data-theme='dark'] :not(pre)>code{color:#c4b5fd}</style>
+<h1>Rate Limiter Algorithms: Notes</h1>
+<p class="sub">LLD · Leaky Bucket · Fixed Window · Sliding Window Log · Sliding Window Counter</p>
+<p class="lead">Every rate limiter answers one question: <b>should this request be allowed right now?</b> The algorithms differ in <b>memory, accuracy and how they treat bursts</b>. Token bucket comes first, with full code. Then the other four, and the last section compares all five.</p>
+
+<h2>1. Token Bucket (theory + full code)</h2>
+<p><b>Idea:</b> a bucket holds tokens, up to a maximum <b>capacity</b>. Tokens are added at a fixed <b>refill rate</b>. Each request takes 1 token. If there is a token, allow. If the bucket is empty, reject.</p>
+<p><b>Example:</b> capacity = 5, refill = 1 token per second. A user can send 5 requests at once (a burst). After that, about 1 request per second is allowed.</p>
+<p><b>Refill is lazy:</b> there is no timer thread. On every request we calculate how many tokens were added since the last request:</p>
+<pre>tokens = min(capacity, tokens + elapsedSeconds * refillRate)</pre>
+<p><b>State per user:</b> only <code>currentTokens</code> and <code>lastRefillTime</code>.</p>
+<h3>Full code</h3>
+<pre>#include &lt;iostream&gt;
+#include &lt;chrono&gt;
+#include &lt;thread&gt;
+#include &lt;mutex&gt;
+#include &lt;map&gt;
+#include &lt;memory&gt;
+using namespace std;
+
+class userBucket
+{
+    int capacity;                 // max tokens the bucket can hold
+    double refillRate;            // tokens added per second
+    double currentTokens;         // double, so fractions are not lost
+    chrono::steady_clock::time_point lastRefillTime;
+    mutex mtx;
+
+    void refill()                 // call only when the lock is held
+    {
+        auto now = chrono::steady_clock::now();
+        double seconds = chrono::duration&lt;double&gt;(now - lastRefillTime).count();
+        double tokensToAdd = seconds * refillRate;
+        currentTokens = min((double)capacity, currentTokens + tokensToAdd);
+        lastRefillTime = now;
+    }
+
+public:
+    userBucket(int capacity, double refillRate)
+    {
+        this-&gt;capacity = capacity;
+        this-&gt;refillRate = refillRate;
+        this-&gt;currentTokens = capacity;      // start with a full bucket
+        this-&gt;lastRefillTime = chrono::steady_clock::now();
+    }
+
+    bool allowRequest()
+    {
+        lock_guard&lt;mutex&gt; lock(mtx);
+        refill();
+        if (currentTokens &gt;= 1.0)
+        {
+            currentTokens -= 1.0;
+            return true;
+        }
+        return false;
+    }
+};
+
+class rateLimiter
+{
+    map&lt;int, unique_ptr&lt;userBucket&gt;&gt; userBuckets;   // userId to bucket
+    mutex mtx;
+    int capacity;
+    double refillRate;
+
+public:
+    rateLimiter(int capacity, double refillRate)
+    {
+        this-&gt;capacity = capacity;
+        this-&gt;refillRate = refillRate;
+    }
+
+    bool allowRequest(int userId)
+    {
+        lock_guard&lt;mutex&gt; lock(mtx);
+        if (userBuckets.find(userId) == userBuckets.end())
+            userBuckets[userId] = make_unique&lt;userBucket&gt;(capacity, refillRate);
+        return userBuckets[userId]-&gt;allowRequest();
+    }
+};
+
+int main()
+{
+    rateLimiter rl(5, 1);               // capacity 5, refill 1 token per second
+
+    for (int i = 0; i &lt; 8; i++)         // burst of 8 requests
+        cout &lt;&lt; rl.allowRequest(1) &lt;&lt; " ";      // 1 1 1 1 1 0 0 0
+    cout &lt;&lt; endl;
+
+    this_thread::sleep_for(chrono::seconds(2));    // about 2 tokens come back
+
+    for (int i = 0; i &lt; 3; i++)
+        cout &lt;&lt; rl.allowRequest(1) &lt;&lt; " ";      // 1 1 0
+    cout &lt;&lt; endl;
+    return 0;
+}</pre>
+<h3>What I changed from your version</h3>
+<ol>
+<li><b><code>currentTokens</code> is now a <code>double</code> and there is no <code>static_cast&lt;int&gt;</code>.</b> Before, a small gap (for example 0.5 token) became 0 and the time still moved forward, so the bucket never refilled when requests came faster than one per refill period.</li>
+<li><b>Allow check is <code>currentTokens &gt;= 1.0</code>,</b> because tokens can now be fractions.</li>
+<li><b><code>unique_ptr</code> instead of <code>new</code>,</b> so there is no memory leak. Time is measured with <code>duration&lt;double&gt;</code> in seconds, so no milliseconds are lost either.</li>
+</ol>
+<p><b>Pros:</b> allows bursts, O(1) memory and time per user, simple and widely used.</p>
+<p><b>Cons:</b> a burst of up to <code>capacity</code> can hit the backend at once, and the map grows with every user (add expiry for idle users in production).</p>
+<p class='say'><b>Interview line:</b> Token bucket refills tokens at a fixed rate up to a capacity, and each request spends one token. It allows short bursts but keeps the average rate limited. I calculate the refill lazily on each request, so no background thread is needed.</p>
+
+<h2>2. Leaky Bucket (theory)</h2>
+<p><b>Idea:</b> imagine a bucket with a small hole at the bottom. Water (requests) can pour in at any speed, but it leaks out at a <b>fixed rate</b>. If the bucket is full, new water overflows and is thrown away.</p>
+<figure class="fig"><svg viewBox="0 0 760 200" role="img" aria-label="Leaky bucket: bursty requests enter a bucket and leave at a fixed rate; overflow is dropped">
+<rect class="c" x="8" y="40" width="150" height="46" rx="8"/><text x="83" y="61" text-anchor="middle">Requests</text><text class="s" x="83" y="76" text-anchor="middle">bursty, any speed</text>
+<rect class="k" x="220" y="40" width="170" height="46" rx="8"/><text x="305" y="61" text-anchor="middle">Bucket (queue)</text><text class="s" x="305" y="76" text-anchor="middle">fixed size N</text>
+<rect class="st" x="470" y="40" width="150" height="46" rx="8"/><text x="545" y="61" text-anchor="middle">Processor</text><text class="s" x="545" y="76" text-anchor="middle">steady output</text>
+<path class="l" d="M158 63H220M390 63H470"/><text class="s" x="430" y="55" text-anchor="middle">fixed rate</text>
+<path class="bad" d="M305 86V130"/>
+<rect class="b" x="220" y="130" width="170" height="46" rx="8"/><text x="305" y="157" text-anchor="middle">Full: request dropped</text>
+</svg><figcaption>Input can be bursty, but the output is always smooth.</figcaption></figure>
+<h3>Two ways to build it</h3>
+<ol>
+<li><b>Queue version (traffic shaping):</b> the bucket is a real FIFO queue of size N. A worker takes one request out at a fixed rate. Requests <b>wait</b>, and are rejected only when the queue is full. Use it to protect a slow downstream system.</li>
+<li><b>Meter version (policing):</b> no real queue, just a number <code>level</code>. Each request adds 1. The level drains over time. If adding would pass the capacity, <b>reject at once</b> (HTTP 429).</li>
+</ol>
+<pre>// meter version
+level = max(0, level - elapsedTime * leakRate)    // drain first
+if (level + 1 &lt;= capacity) { level++; allow }
+else reject</pre>
+<p><b>State per user:</b> only <code>level</code> and <code>lastLeakTime</code>, so memory is small (meter version).</p>
+<h3>Leaky bucket vs token bucket</h3>
+<div class="tw"><table>
+<tr><th></th><th>Token bucket</th><th>Leaky bucket</th></tr>
+<tr><td>Bursts</td><td>Allowed (up to capacity)</td><td>Not allowed, output is smooth</td></tr>
+<tr><td>What it counts</td><td>Free tokens (space available)</td><td>Used space (water level)</td></tr>
+<tr><td>When busy</td><td>Rejects right away</td><td>Queue version delays, meter version rejects</td></tr>
+<tr><td>Best for</td><td>APIs where short bursts are fine</td><td>Protecting a fragile downstream</td></tr>
+</table></div>
+<p><b>Pros:</b> smooth steady output, small memory (meter), simple idea.</p>
+<p><b>Cons:</b> a burst can fill the queue and old requests block new ones, latency grows (queue version), and no burst is allowed even when the system is idle.</p>
+<p class="say"><b>Interview line:</b> Leaky bucket is a fixed-size queue that drains at a fixed rate. It smooths bursty traffic, so I use it to protect a downstream system with fixed capacity. Unlike token bucket, it does not allow bursts.</p>
+
+<h2>3. Fixed Window Counter (theory + code)</h2>
+<p><b>Idea:</b> cut time into fixed windows (for example 1 minute each). Keep <b>one counter</b> per user per window. Each request adds 1. If the counter reaches the limit, reject. When a new window starts, the counter resets to 0.</p>
+<p><b>Example:</b> limit = 100 per minute. Requests 1 to 100 in this minute pass. Request 101 is rejected until the next minute starts.</p>
+<h3>The boundary problem</h3>
+<figure class="fig"><svg viewBox="0 0 760 170" role="img" aria-label="Fixed window boundary problem: 5 requests at the end of one window and 5 at the start of the next">
+<text class="s" x="195" y="30" text-anchor="middle">Window 1 (0:00 to 1:00), limit 5</text><text class="s" x="545" y="30" text-anchor="middle">Window 2 (1:00 to 2:00), limit 5</text>
+<rect class="b" x="20" y="40" width="350" height="60" rx="8"/><rect class="b" x="370" y="40" width="350" height="60" rx="8"/>
+<rect class="k" x="285" y="52" width="85" height="36" rx="8"/><text x="327" y="75" text-anchor="middle">5 requests</text>
+<rect class="k" x="370" y="52" width="85" height="36" rx="8"/><text x="412" y="75" text-anchor="middle">5 requests</text>
+<path class="bad" d="M455 125H285"/>
+<text class="s badt" x="370" y="150" text-anchor="middle">10 requests pass in about 20 seconds, but the limit was 5 per minute</text>
+</svg><figcaption>Both windows stay within the limit, but around the boundary the real rate is double.</figcaption></figure>
+<h3>Code (same style as your token bucket)</h3>
+<pre>#include &lt;iostream&gt;
+#include &lt;chrono&gt;
+#include &lt;thread&gt;
+#include &lt;mutex&gt;
+#include &lt;map&gt;
+#include &lt;memory&gt;
+using namespace std;
+
+class userWindow
+{
+    int limit;                 // max requests per window
+    long long windowMs;        // window size in milliseconds
+    int count;                 // requests in the current window
+    chrono::steady_clock::time_point windowStart;
+    mutex mtx;
+
+public:
+    userWindow(int limit, int windowSeconds)
+    {
+        this-&gt;limit = limit;
+        this-&gt;windowMs = windowSeconds * 1000LL;
+        this-&gt;count = 0;
+        this-&gt;windowStart = chrono::steady_clock::now();
+    }
+
+    bool allowRequest()
+    {
+        lock_guard&lt;mutex&gt; lock(mtx);
+        auto now = chrono::steady_clock::now();
+        auto elapsed = chrono::duration_cast&lt;chrono::milliseconds&gt;(now - windowStart).count();
+
+        if (elapsed &gt;= windowMs)      // old window is over, start a new one
+        {
+            windowStart = now;
+            count = 0;
+        }
+        if (count &lt; limit)
+        {
+            count++;
+            return true;
+        }
+        return false;
+    }
+};
+
+class rateLimiter
+{
+    map&lt;int, unique_ptr&lt;userWindow&gt;&gt; userWindows;   // userId to window
+    mutex mtx;
+    int limit;
+    int windowSeconds;
+
+public:
+    rateLimiter(int limit, int windowSeconds)
+    {
+        this-&gt;limit = limit;
+        this-&gt;windowSeconds = windowSeconds;
+    }
+
+    bool allowRequest(int userId)
+    {
+        lock_guard&lt;mutex&gt; lock(mtx);
+        if (userWindows.find(userId) == userWindows.end())
+            userWindows[userId] = make_unique&lt;userWindow&gt;(limit, windowSeconds);
+        return userWindows[userId]-&gt;allowRequest();
+    }
+};
+
+int main()
+{
+    rateLimiter rl(3, 2);          // 3 requests per 2 seconds
+    for (int i = 0; i &lt; 10; i++)
+    {
+        cout &lt;&lt; rl.allowRequest(1) &lt;&lt; endl;
+        this_thread::sleep_for(chrono::milliseconds(500));
+    }
+    return 0;
+}</pre>
+<p><b>How the code works:</b> each user has a counter and a window start time. On every request, if the window time is over, reset the counter. Then allow only if <code>count &lt; limit</code>. The user-level mutex makes check and increment atomic.</p>
+<p><b>Note:</b> here each user's window starts at their first request. Another way is clock-aligned windows, where <code>windowId = now / windowSize</code> and all users share the same boundaries (this is how Redis <code>INCR</code> + <code>EXPIRE</code> versions work).</p>
+<p><b>Pros:</b> very simple, tiny memory (one counter and one time), O(1) work.</p>
+<p><b>Cons:</b> the <b>boundary burst</b>, up to 2x the limit around the window edge.</p>
+<p class="say"><b>Interview line:</b> Fixed window keeps one counter per window and resets it at the boundary. It is simple and cheap, but it allows up to twice the limit around the boundary.</p>
+
+<h2>4. Sliding Window Log (theory + code)</h2>
+<p><b>Idea:</b> keep a <b>log of timestamps</b> of the recent requests. On a new request, first remove timestamps older than the window, then count what is left. If the count is below the limit, allow and add the new timestamp.</p>
+<p><b>Example:</b> limit = 3 per 10 seconds.</p>
+<div class="tw"><table>
+<tr><th>Request time</th><th>Log after removing old</th><th>Result</th></tr>
+<tr><td>t = 1</td><td>[ ]</td><td>Allow, log = [1]</td></tr>
+<tr><td>t = 2</td><td>[1]</td><td>Allow, log = [1, 2]</td></tr>
+<tr><td>t = 9</td><td>[1, 2]</td><td>Allow, log = [1, 2, 9]</td></tr>
+<tr><td>t = 10</td><td>[1, 2, 9] (1 is 9 old)</td><td>Reject (size 3)</td></tr>
+<tr><td>t = 11</td><td>[2, 9] (1 is 10 old, removed)</td><td>Allow, log = [2, 9, 11]</td></tr>
+</table></div>
+<p>The window <b>slides with every request</b>, so there is no boundary burst. The count is always exact for the last N seconds.</p>
+<h3>Code</h3>
+<pre>#include &lt;deque&gt;
+// other includes and rateLimiter class are the same as above
+
+class userLog
+{
+    int limit;
+    long long windowMs;
+    deque&lt;chrono::steady_clock::time_point&gt; log;   // timestamps of allowed requests
+    mutex mtx;
+
+public:
+    userLog(int limit, int windowSeconds)
+    {
+        this-&gt;limit = limit;
+        this-&gt;windowMs = windowSeconds * 1000LL;
+    }
+
+    bool allowRequest()
+    {
+        lock_guard&lt;mutex&gt; lock(mtx);
+        auto now = chrono::steady_clock::now();
+
+        // 1. remove timestamps that are outside the window
+        while (!log.empty() &amp;&amp;
+               chrono::duration_cast&lt;chrono::milliseconds&gt;(now - log.front()).count() &gt;= windowMs)
+            log.pop_front();
+
+        // 2. check how many are left
+        if ((int)log.size() &lt; limit)
+        {
+            log.push_back(now);
+            return true;
+        }
+        return false;       // rejected requests are not stored
+    }
+};</pre>
+<p><b>To use it:</b> in <code>rateLimiter</code>, replace <code>userWindow</code> with <code>userLog</code>. Nothing else changes.</p>
+<p><b>Pros:</b> exact, and no boundary problem.</p>
+<p><b>Cons:</b> <b>memory is O(limit) per user</b>, because it stores a timestamp for every allowed request. With a limit of 10,000 per hour and many users, this becomes heavy. Removing old entries also costs a little time.</p>
+<p><b>Use it when</b> the limit is small and accuracy matters (login attempts, OTP requests).</p>
+<p class="say"><b>Interview line:</b> Sliding window log stores a timestamp per request, drops the old ones, and counts the rest. It is exact, but memory grows with the limit.</p>
+
+<h2>5. Sliding Window Counter (theory + code)</h2>
+<p><b>Idea:</b> a middle path between fixed window and sliding log. Keep <b>only two counters</b>: the previous window and the current window. Then <b>estimate</b> the count in the sliding window with a weighted sum.</p>
+<pre>estimate = previousCount * (1 - fractionOfCurrentWindowPassed) + currentCount</pre>
+<figure class="fig"><svg viewBox="0 0 760 210" role="img" aria-label="Sliding window counter: 75 percent of the previous window overlaps the sliding window, plus the current count">
+<rect class="b" x="20" y="30" width="350" height="60" rx="8"/><text x="195" y="55" text-anchor="middle">Previous window</text><text class="s" x="195" y="75" text-anchor="middle">84 requests</text>
+<rect class="b" x="370" y="30" width="350" height="60" rx="8"/><text x="545" y="55" text-anchor="middle">Current window</text><text class="s" x="545" y="75" text-anchor="middle">36 requests so far</text>
+<path class="ld" d="M458 22V30"/><text class="s" x="458" y="16" text-anchor="middle">now (25% into current window)</text>
+<rect class="k" x="108" y="110" width="350" height="40" rx="8"/><text x="283" y="135" text-anchor="middle">Sliding window = last 1 minute</text>
+<text class="s" x="283" y="182" text-anchor="middle">It covers 75% of the previous window + all of the current one</text>
+<text x="283" y="203" text-anchor="middle">estimate = 84 x 0.75 + 36 = 99 (limit 100, still allowed)</text>
+</svg></figure>
+<h3>Steps</h3>
+<ol>
+<li>Find the current window and how far we are inside it (for example 25%).</li>
+<li>Compute <code>estimate = prev * (1 - 0.25) + curr</code>.</li>
+<li>If <code>estimate &lt; limit</code>, increase <code>curr</code> and allow. Otherwise reject.</li>
+<li>When a new window starts: <code>prev = curr</code>, <code>curr = 0</code>. If more than one window passed with no requests, <code>prev = 0</code>.</li>
+</ol>
+<h3>Code</h3>
+<pre>// other includes and the rateLimiter class are the same as before
+// (in rateLimiter, use userSlidingCounter instead of userWindow)
+
+class userSlidingCounter
+{
+    int limit;
+    long long windowMs;
+    int prevCount;                    // requests in the previous window
+    int currCount;                    // requests in the current window
+    chrono::steady_clock::time_point windowStart;    // start of the current window
+    mutex mtx;
+
+public:
+    userSlidingCounter(int limit, int windowSeconds)
+    {
+        this-&gt;limit = limit;
+        this-&gt;windowMs = windowSeconds * 1000LL;
+        this-&gt;prevCount = 0;
+        this-&gt;currCount = 0;
+        this-&gt;windowStart = chrono::steady_clock::now();
+    }
+
+    bool allowRequest()
+    {
+        lock_guard&lt;mutex&gt; lock(mtx);
+        auto now = chrono::steady_clock::now();
+        long long elapsed = chrono::duration_cast&lt;chrono::milliseconds&gt;(now - windowStart).count();
+
+        // 1. move to a new window if the current one is over
+        if (elapsed &gt;= windowMs)
+        {
+            long long windowsPassed = elapsed / windowMs;
+            prevCount = (windowsPassed == 1) ? currCount : 0;   // if more than one window passed, old data is useless
+            currCount = 0;
+            windowStart += chrono::milliseconds(windowsPassed * windowMs);   // keep windows aligned
+            elapsed = chrono::duration_cast&lt;chrono::milliseconds&gt;(now - windowStart).count();
+        }
+
+        // 2. estimate the requests in the last window
+        double fraction = (double)elapsed / windowMs;     // 0.0 to 1.0: how far we are inside the current window
+        double estimate = prevCount * (1.0 - fraction) + currCount;
+
+        // 3. allow only if the estimate is below the limit
+        if (estimate &lt; limit)
+        {
+            currCount++;
+            return true;
+        }
+        return false;
+    }
+};
+
+int main()
+{
+    rateLimiter rl(3, 2);                  // 3 requests per 2 seconds
+    for (int i = 0; i &lt; 10; i++)
+    {
+        cout &lt;&lt; rl.allowRequest(1) &lt;&lt; " ";
+        this_thread::sleep_for(chrono::milliseconds(500));
+    }
+    cout &lt;&lt; endl;
+    return 0;
+}</pre>
+<p><b>How the code works:</b></p>
+<ol>
+<li>If the current window is over, shift: the old current count becomes <code>prevCount</code>, and <code>currCount</code> resets to 0. If more than one full window passed with no traffic, <code>prevCount</code> becomes 0.</li>
+<li>Compute <code>fraction</code> (how far we are inside the current window) and the weighted <code>estimate</code>.</li>
+<li>Allow only if <code>estimate &lt; limit</code>, then increase <code>currCount</code>.</li>
+</ol>
+<p><b>Trace of the demo</b> (limit 3 per 2 seconds, one request every 0.5 s, ideal timing):</p>
+<div class='tw'><table>
+<tr><th>Time</th><th>prev</th><th>curr</th><th>fraction</th><th>estimate</th><th>Result</th></tr>
+<tr><td>0.0 s</td><td>0</td><td>0</td><td>0.00</td><td>0</td><td>Allow</td></tr>
+<tr><td>0.5 s</td><td>0</td><td>1</td><td>0.25</td><td>1</td><td>Allow</td></tr>
+<tr><td>1.0 s</td><td>0</td><td>2</td><td>0.50</td><td>2</td><td>Allow</td></tr>
+<tr><td>1.5 s</td><td>0</td><td>3</td><td>0.75</td><td>3</td><td>Reject</td></tr>
+<tr><td>2.0 s (new window)</td><td>3</td><td>0</td><td>0.00</td><td>3 x 1.00 = 3</td><td>Reject</td></tr>
+<tr><td>2.5 s</td><td>3</td><td>0</td><td>0.25</td><td>3 x 0.75 = 2.25</td><td>Allow</td></tr>
+<tr><td>3.0 s</td><td>3</td><td>1</td><td>0.50</td><td>1.5 + 1 = 2.5</td><td>Allow</td></tr>
+<tr><td>3.5 s</td><td>3</td><td>2</td><td>0.75</td><td>0.75 + 2 = 2.75</td><td>Allow</td></tr>
+<tr><td>4.0 s (new window)</td><td>3</td><td>0</td><td>0.00</td><td>3</td><td>Reject</td></tr>
+</table></div>
+<p>The key point: at 2.0 s a fixed window would reset and allow everything again. Here the old window's weight fades slowly, so requests come back <b>gradually</b>. In a real run the exact results can differ a little because of small timing delays.</p>
+<p><b>Important:</b> it is an <b>approximation</b>. It assumes the previous window's requests were spread evenly. If they all came at the very end, the estimate is a little low, and if they all came at the start, it is a little high. In practice the error is small.</p>
+<p><b>Pros:</b> O(1) memory (two counters and a time), no big boundary burst, easy in Redis (two keys with <code>INCR</code> and <code>EXPIRE</code>), good for large scale.</p>
+<p><b>Cons:</b> not exact, and a bit harder to explain than fixed window.</p>
+<p class="say"><b>Interview line:</b> Sliding window counter keeps two counters and estimates the rolling count with a weighted sum of the previous window. It removes most of the boundary burst with constant memory, but it is an approximation.</p>
+
+<h2>6. Comparison of all five</h2>
+<div class="tw"><table>
+<tr><th>Algorithm</th><th>Memory per user</th><th>Bursts</th><th>Accuracy</th><th>Best for</th></tr>
+<tr><td>Token bucket</td><td>O(1)</td><td>Allowed up to capacity</td><td>Good</td><td>APIs where short bursts are fine</td></tr>
+<tr><td>Leaky bucket (meter)</td><td>O(1)</td><td>No bursts, smooth</td><td>Good</td><td>Steady rate, reject extra</td></tr>
+<tr><td>Leaky bucket (queue)</td><td>O(queue size)</td><td>Smoothed, requests wait</td><td>Good</td><td>Protecting a slow downstream</td></tr>
+<tr><td>Fixed window</td><td>O(1)</td><td>Up to 2x at the boundary</td><td>Low at edges</td><td>Simple, cheap limits</td></tr>
+<tr><td>Sliding window log</td><td>O(limit)</td><td>None</td><td>Exact</td><td>Small limits that must be exact</td></tr>
+<tr><td>Sliding window counter</td><td>O(1)</td><td>Very small</td><td>Approximate</td><td>Large scale, good balance</td></tr>
+</table></div>
+<h3>How to choose</h3>
+<ul>
+<li>Need <b>burst friendly</b> and simple: <b>token bucket</b>.</li>
+<li>Need a <b>smooth output</b> or to protect a downstream: <b>leaky bucket</b>.</li>
+<li>Need the <b>simplest and cheapest</b> and can accept edge bursts: <b>fixed window</b>.</li>
+<li>Need <b>exact</b> counting and the limit is small: <b>sliding window log</b>.</li>
+<li>Need <b>accurate enough with low memory at large scale</b>: <b>sliding window counter</b>.</li>
+</ul>
+<h2>7. Distributed Rate Limiter (many servers)</h2>
+<p>Interviewers often ask: <b>your code works on one machine, what if we have many servers?</b> The code above will not work as it is. This section explains why, and how to fix it.</p>
+<h3>Why the single-machine code breaks</h3>
+<p>Each server keeps its own map of buckets and its own mutex in its own memory. A mutex cannot lock across machines. With a limit of 5 and two servers, a user can send 5 requests to each server and get <b>10 allowed</b>. Also, the counters are lost when a server restarts.</p>
+<figure class='fig'><svg viewBox='0 0 760 200' role='img' aria-label='Load balancer sends a user to two servers with separate local counters, so the user gets double the limit'><rect class='c' x='8' y='70' width='110' height='46' rx='8'/><text x='63' y='97' text-anchor='middle'>User</text><rect class='b' x='170' y='70' width='118' height='46' rx='8'/><text x='229' y='97' text-anchor='middle'>Load Balancer</text><rect class='b' x='350' y='20' width='160' height='46' rx='8'/><text x='430' y='41' text-anchor='middle'>Server 1</text><text class='s' x='430' y='56' text-anchor='middle'>local count: 5 of 5</text><rect class='b' x='350' y='120' width='160' height='46' rx='8'/><text x='430' y='141' text-anchor='middle'>Server 2</text><text class='s' x='430' y='156' text-anchor='middle'>local count: 5 of 5</text><rect class='b' x='570' y='70' width='180' height='46' rx='8'/><text x='660' y='91' text-anchor='middle'>10 requests allowed</text><text class='s badt' x='660' y='106' text-anchor='middle'>but the limit was 5</text><path class='l' d='M118 93H170'/><path class='l' d='M288 93H320V43H350'/><path class='l' d='M288 93H320V143H350'/><path class='bad' d='M510 43H540V93H570'/><path class='bad' d='M510 143H540V93'/></svg><figcaption>Each server counts alone, so the real limit becomes limit x number of servers.</figcaption></figure>
+<h3>Options and trade-offs</h3>
+<div class='tw'><table><tr><th>Approach</th><th>How it works</th><th>Pros</th><th>Cons</th></tr><tr><td><b>Sticky routing</b></td><td>The load balancer sends the same user to the same server (hash of userId). Local limiter keeps working.</td><td>No extra network call, simple</td><td>Uneven load, state is lost when a server dies or scales, a hot user overloads one server</td></tr><tr><td><b>Central store (Redis)</b></td><td>All servers read and update the same counters in Redis with an atomic script.</td><td>Accurate global limit, most common</td><td>Extra network call, Redis becomes critical</td></tr><tr><td><b>Local counters + sync</b></td><td>Each server counts locally and syncs to a shared store every few moments. Or split the limit as limit / N per server.</td><td>Fast, less load on Redis</td><td>Approximate, the limit can be exceeded for a short time</td></tr><tr><td><b>API gateway / edge</b></td><td>Limit before the request reaches the app (Nginx, Envoy, cloud gateway).</td><td>One place, blocks early</td><td>Less business-specific rules, the gateway also needs shared state</td></tr></table></div>
+<h3>Recommended: Redis with an atomic step</h3>
+<p>The big danger is the <b>race condition</b>. If read, check and write are separate commands, two servers can both read the same value.</p>
+<pre>// WRONG: two servers can both read 1 token and both allow
+tokens = GET user42:tokens          // server 1 reads 1, server 2 reads 1
+if tokens &gt;= 1: SET user42:tokens (tokens - 1)   // both allow
+
+// RIGHT: read + check + update as ONE atomic step (Lua script or INCR)</pre>
+<p>Redis runs one command or one Lua script at a time, so a Lua script is atomic across all your servers.</p>
+<h3>Snippet 1: fixed window with INCR</h3>
+<pre>windowId = now / windowSeconds
+key = 'rl:user42:' + windowId
+count = INCR key                    // atomic, safe across servers
+if count == 1: EXPIRE key windowSeconds
+if count &gt; limit: reject</pre>
+<p>If the server crashes between <code>INCR</code> and <code>EXPIRE</code>, the key can live forever. Put both in one Lua script to be safe.</p>
+<h3>Snippet 2: token bucket as a Lua script</h3>
+<pre>-- KEYS[1] = bucket key, ARGV[1] = capacity, ARGV[2] = refill rate per second
+local capacity = tonumber(ARGV[1])
+local rate = tonumber(ARGV[2])
+local t = redis.call('TIME')                 -- use Redis clock, not the app server clock
+local now = t[1] + t[2] / 1000000
+
+local data = redis.call('HMGET', KEYS[1], 'tokens', 'ts')
+local tokens = tonumber(data[1])
+local ts = tonumber(data[2])
+if tokens == nil then tokens = capacity; ts = now end
+
+tokens = math.min(capacity, tokens + (now - ts) * rate)   -- lazy refill
+local allowed = 0
+if tokens &gt;= 1 then tokens = tokens - 1; allowed = 1 end
+
+redis.call('HSET', KEYS[1], 'tokens', tokens, 'ts', now)
+redis.call('EXPIRE', KEYS[1], math.ceil(capacity / rate) * 2)   -- idle users vanish
+return allowed</pre>
+<p>This is the same logic as your C++ <code>refill()</code> and <code>allowRequest()</code>, but running inside Redis, so it is atomic for all servers.</p>
+<h3>Snippet 3: C++ side, same interface for both versions</h3>
+<pre>class IRateLimiter                       // same interface for local and distributed
+{
+public:
+    virtual bool allowRequest(int userId) = 0;
+    virtual ~IRateLimiter() = default;
+};
+
+class localRateLimiter : public IRateLimiter { /* your current code */ };
+
+class redisRateLimiter : public IRateLimiter
+{
+    redisContext* ctx;        // hiredis connection (use a pool, one context is not thread-safe)
+    string scriptSha;         // returned by SCRIPT LOAD
+    int capacity;
+    double refillRate;
+
+public:
+    bool allowRequest(int userId) override
+    {
+        string key = "rl:user:" + to_string(userId);
+        redisReply* r = (redisReply*)redisCommand(ctx, "EVALSHA %s 1 %s %d %f",
+                            scriptSha.c_str(), key.c_str(), capacity, refillRate);
+        if (r == nullptr || r-&gt;type == REDIS_REPLY_ERROR)
+        {
+            if (r) freeReplyObject(r);
+            return true;      // fail-open: Redis is down, let traffic pass (a design choice)
+        }
+        bool allowed = (r-&gt;integer == 1);
+        freeReplyObject(r);
+        return allowed;
+    }
+};</pre>
+<h3>Snippet 4: sliding window log with a sorted set</h3>
+<pre>-- key = rl:user42 (sorted set, score = timestamp). Run inside a Lua script.
+ZREMRANGEBYSCORE key 0 (now - window)      -- drop old entries
+if ZCARD key &lt; limit then
+    ZADD key now requestId                 -- requestId must be unique
+    EXPIRE key window
+    return 1
+end
+return 0</pre>
+<p>For sliding window counter, use two keys (previous and current window) with <code>INCR</code> and <code>EXPIRE</code>, then apply the weighted formula.</p>
+<h3>The hard parts (good to mention)</h3>
+<ol>
+<li><b>Race conditions:</b> use one atomic Lua script, not separate GET and SET.</li>
+<li><b>Clock differences:</b> servers have slightly different clocks. Use Redis <code>TIME</code> inside the script.</li>
+<li><b>Latency:</b> every request now makes a network call. Use a connection pool and pipelining. You can also remember a blocked user locally for the rest of the window, so you skip Redis for them.</li>
+<li><b>Redis failure:</b> decide <b>fail-open</b> (allow, keeps the site up) or <b>fail-closed</b> (reject, safer). Public APIs often fail open. Login or payment protection often fails closed. A common middle path is to fall back to a local limiter with limit / N.</li>
+<li><b>Scaling Redis:</b> shard keys across nodes (Redis Cluster). All keys of one user stay on one node, so the script still works. A very hot user or IP can overload one shard, so filter locally first.</li>
+<li><b>Memory:</b> put a TTL on every key so idle users disappear.</li>
+<li><b>Multi-region:</b> an exact global limit needs slow cross-region calls. Use a limit per region, or accept approximate counts.</li>
+<li><b>Client feedback:</b> return HTTP 429 with a <code>Retry-After</code> header.</li>
+</ol>
+<figure class='fig'><svg viewBox='0 0 760 230' role='img' aria-label='Distributed design: load balancer, three app servers, shared Redis with atomic script, Redis replica'><rect class='b' x='8' y='90' width='110' height='46' rx='8'/><text x='63' y='117' text-anchor='middle'>Load Balancer</text><rect class='b' x='160' y='20' width='120' height='46' rx='8'/><text x='220' y='47' text-anchor='middle'>Server 1</text><rect class='b' x='160' y='90' width='120' height='46' rx='8'/><text x='220' y='117' text-anchor='middle'>Server 2</text><rect class='b' x='160' y='160' width='120' height='46' rx='8'/><text x='220' y='187' text-anchor='middle'>Server 3</text><rect class='k' x='380' y='75' width='200' height='76' rx='8'/><text x='480' y='100' text-anchor='middle'>Redis</text><text class='s' x='480' y='118' text-anchor='middle'>one shared bucket per user</text><text class='s' x='480' y='134' text-anchor='middle'>atomic Lua: refill, check, take</text><rect class='st' x='630' y='90' width='110' height='46' rx='8'/><text x='685' y='111' text-anchor='middle'>Allow / 429</text><text class='s' x='685' y='126' text-anchor='middle'>back to client</text><rect class='b' x='380' y='180' width='200' height='40' rx='8'/><text x='480' y='205' text-anchor='middle'>Replica / Cluster (backup)</text><path class='l' d='M118 113H140V43H160'/><path class='l' d='M118 113H160'/><path class='l' d='M118 113H140V183H160'/><path class='l' d='M280 43H330V95H380'/><path class='l' d='M280 113H380'/><path class='l' d='M280 183H330V131H380'/><path class='l' d='M580 113H630'/><path class='ld' d='M480 151V180'/></svg><figcaption>All servers share one counter per user in Redis, and the check-and-update is a single atomic step.</figcaption></figure>
+<p class='say'><b>Interview line:</b> My local limiter keeps state in each server, so with N servers the real limit becomes N times higher. I move the state to Redis and run refill, check and decrement in one Lua script, which is atomic. I use Redis time to avoid clock differences, put a TTL on keys, shard with Redis Cluster, and decide fail-open or fail-closed for Redis failure. In code I keep an IRateLimiter interface, so the local and Redis versions are swappable.</p>
+</main>
+<script>(function(){function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}var re=/(\/\/.*|#include.*)|\b(class|public|private|return|if|else|while|for|auto|const|void|int|bool|double|long|using|namespace|new|true|false)\b|\b([A-Z][A-Za-z0-9_]*)\b|\b(\d+)\b/g;document.querySelectorAll('pre').forEach(function(pre){pre.innerHTML=esc(pre.textContent).replace(re,function(m,c,k,t,n){var cl=c?'tc':k?'tk':t?'tt':'tn';return '<span class="'+cl+'">'+m+'</span>';});});})();</script>
+</body>
+</html>

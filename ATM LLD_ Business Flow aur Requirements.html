@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ATM LLD: Business Flow aur Requirements</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<h1>ATM LLD: Business Flow aur Requirements</h1>
+<p class="sub">Low Level Design · State Pattern · Interview notes · C++</p>
+<p class="lead">Ek ATM machine hai jahan user <b>card</b> daalta hai, <b>PIN</b> se verify hota hai, phir <b>cash nikaalta</b> hai ya <b>balance check</b> karta hai, aur end mein card wapas leta hai. Interview mein sabse important baat: <b>ATM ek state machine hai</b>, aur har step sirf apni sahi state mein allowed hai. Isi ko <b>State Design Pattern</b> se solve karte hain.</p>
+
+<h2>1. Business Flow (user ki journey)</h2>
+<figure class="fig"><svg viewBox="0 0 760 260" role="img" aria-label="ATM user journey from idle to card, PIN, operation, withdraw or balance, with success and failure paths">
+<rect class="c" x="8" y="10" width="118" height="46" rx="8"/><text x="67" y="31" text-anchor="middle">ATM Idle</text><text class="s" x="67" y="46" text-anchor="middle">card ka wait</text>
+<rect class="b" x="156" y="10" width="118" height="46" rx="8"/><text x="215" y="37" text-anchor="middle">Card insert</text>
+<rect class="b" x="304" y="10" width="118" height="46" rx="8"/><text x="363" y="31" text-anchor="middle">PIN enter</text><text class="s" x="363" y="46" text-anchor="middle">galat = dobara try</text>
+<rect class="b" x="452" y="10" width="118" height="46" rx="8"/><text x="511" y="31" text-anchor="middle">Account link</text><text class="s" x="511" y="46" text-anchor="middle">PIN sahi</text>
+<rect class="k" x="600" y="10" width="118" height="46" rx="8"/><text x="659" y="31" text-anchor="middle">Operation chuno</text><text class="s" x="659" y="46" text-anchor="middle">Withdraw / Balance</text>
+<path class="l" d="M126 33H156M274 33H304M422 33H452M570 33H600"/>
+<path class="l" d="M659 56V83H67V110"/>
+<rect class="c" x="8" y="110" width="118" height="46" rx="8"/><text x="67" y="137" text-anchor="middle">Transaction</text>
+<rect class="b" x="156" y="110" width="118" height="46" rx="8"/><text x="215" y="131" text-anchor="middle">Account check</text><text class="s" x="215" y="146" text-anchor="middle">paise kaafi?</text>
+<rect class="b" x="304" y="110" width="118" height="46" rx="8"/><text x="363" y="131" text-anchor="middle">ATM cash check</text><text class="s" x="363" y="146" text-anchor="middle">cash kaafi?</text>
+<rect class="b" x="452" y="110" width="118" height="46" rx="8"/><text x="511" y="131" text-anchor="middle">Greedy dispense</text><text class="s" x="511" y="146" text-anchor="middle">exact notes?</text>
+<rect class="st" x="600" y="110" width="118" height="46" rx="8"/><text x="659" y="131" text-anchor="middle">Cash milta hai</text><text class="s" x="659" y="146" text-anchor="middle">Withdraw success</text>
+<path class="l" d="M126 133H156M274 133H304M422 133H452M570 133H600"/>
+<rect class="st" x="8" y="200" width="150" height="46" rx="8"/><text x="83" y="221" text-anchor="middle">Check Balance</text><text class="s" x="83" y="236" text-anchor="middle">balance dikhao</text>
+<path class="l" d="M67 156V200"/>
+<rect class="b" x="196" y="200" width="360" height="46" rx="8"/><text x="376" y="221" text-anchor="middle">Fail: rollback (deposit wapas)</text><text class="s" x="376" y="236" text-anchor="middle">phir SelectOperation state</text>
+<path class="bad" d="M215 156V200M363 156V200M511 156V200"/>
+<rect class="b" x="580" y="200" width="170" height="46" rx="8"/><text x="665" y="227" text-anchor="middle">Wapas SelectOperation</text>
+<path class="l" d="M659 156V200"/>
+</svg><figcaption>Kisi bhi state se Return Card dabane par card wapas aata hai aur ATM Idle ho jaata hai. Red dashed = failure.</figcaption></figure>
+
+<h2>2. Functional Requirements</h2>
+<ol>
+<li>User card insert kar sake.</li>
+<li>System PIN validate kare.</li>
+<li>PIN sahi hone par user ka account link ho.</li>
+<li>User operation chun sake: Withdraw Cash ya Check Balance.</li>
+<li>Check Balance par account ka balance dikhe.</li>
+<li>Withdraw par pehle account balance check ho.</li>
+<li>ATM ke paas kaafi cash hai ya nahi, ye check ho.</li>
+<li>ATM sahi denominations (100, 50, 20, 10, 5, 1) mein cash dispense kare.</li>
+<li>Koi bhi step fail ho toh account mein paise wapas ho jaayein (rollback).</li>
+<li>User kabhi bhi card wapas le sake ya transaction cancel kar sake.</li>
+</ol>
+
+<h2>3. Non-Functional Requirements</h2>
+<ul>
+<li><b>Correctness:</b> Paise kabhi galat kate nahi, fail hone par rollback.</li>
+<li><b>Extensible:</b> Naya state, naya operation (deposit, PIN change) ya naya note denomination easily add ho sake.</li>
+<li><b>Clean transitions:</b> Galat state mein galat operation block ho (jaise Idle mein PIN daalna).</li>
+<li><b>Maintainable:</b> Har state ka logic alag class mein, bade <code>if-else</code> se bachna.</li>
+</ul>
+
+<h2>4. Entities kaise nikaalein (Noun Trick)</h2>
+<div class="tw"><table>
+<tr><th>Noun in requirement</th><th>Entity</th><th>Kaam</th></tr>
+<tr><td>ATM machine</td><td><b>ATMMachineContext</b></td><td>Poori machine, current state aur card/account pakad ke rakhti hai</td></tr>
+<tr><td>user ka card</td><td><b>Card</b></td><td>Card number, PIN, linked account number</td></tr>
+<tr><td>user ka account</td><td><b>Account</b></td><td>Balance, <code>withdraw()</code>, <code>deposit()</code></td></tr>
+<tr><td>ATM ke andar cash</td><td><b>ATMInventory</b></td><td>Har denomination ke kitne notes, <code>dispenseCash()</code></td></tr>
+<tr><td>ATM ki condition</td><td><b>ATMState</b> (interface)</td><td>Har state ka base</td></tr>
+<tr><td>card ka wait</td><td><b>IdleState</b></td><td>Card insert hone ka intezaar</td></tr>
+<tr><td>PIN ka wait</td><td><b>HasCardState</b></td><td>PIN verify hone ka intezaar</td></tr>
+<tr><td>operation chunna</td><td><b>SelectOperationState</b></td><td>Withdraw ya Balance ka choice</td></tr>
+<tr><td>kaam karna</td><td><b>TransactionState</b></td><td>Asli transaction chalta hai</td></tr>
+<tr><td>states banana</td><td><b>ATMStateFactory</b></td><td>Singleton, states create karta hai</td></tr>
+<tr><td>operation / note type</td><td><b>TransactionType, CashType</b> (enums)</td><td>WITHDRAW_CASH, CHECK_BALANCE · 100, 50, 20, 10, 5, 1</td></tr>
+</table></div>
+<p><b>Relationship yaad rakho:</b> <code>ATMMachineContext → (current ATMState + Card + Account + ATMInventory)</code></p>
+
+<h2>5. Flows (verbs se nikaalo)</h2>
+<div class="tw"><table>
+<tr><th>Flow (verb)</th><th>Method</th></tr>
+<tr><td>Card insert</td><td><code>insertCard(card)</code></td></tr>
+<tr><td>PIN daalna</td><td><code>enterPin(pin)</code></td></tr>
+<tr><td>Operation chunna</td><td><code>selectOperation(type)</code></td></tr>
+<tr><td>Transaction karna</td><td><code>performTransaction(amount)</code></td></tr>
+<tr><td>Cash nikaalna</td><td><code>performWithdrawal()</code> → <code>dispenseCash()</code></td></tr>
+<tr><td>Balance dekhna</td><td><code>checkBalance()</code></td></tr>
+<tr><td>Card wapas / Cancel</td><td><code>returnCard()</code> / <code>cancelTransaction()</code></td></tr>
+<tr><td>Agli state par jaana</td><td><code>advanceState()</code> → <code>state-&gt;next(context)</code></td></tr>
+</table></div>
+
+<h2>6. Core Features (interview ke asli points)</h2>
+<h3>State Pattern (sabse important)</h3>
+<p>Har state ek alag class hai (<code>IdleState</code>, <code>HasCardState</code>, ...). Har state ka <code>next()</code> batata hai ki agli state kaun si hogi. Machine ke andar bada <code>if-else</code> nahi likhna padta.</p>
+<h3>Galat state mein operation block karna</h3>
+<p>Har method pehle check karta hai ki abhi sahi state hai ya nahi. Jaise <code>enterPin()</code> sirf <code>HasCardState</code> mein chalta hai, warna "Cannot enter PIN in ..." print hota hai.</p>
+<h3>Cash Dispense (Greedy Algorithm)</h3>
+<p>Sabse badi note se shuru karte hain. Har denomination ke liye <code>min(remaining / denom, available)</code> notes lete hain. Example: <b>$286</b> nikaalna hai.</p>
+<div class="tw"><table>
+<tr><th>Note</th><th>Remaining pehle</th><th>Notes liye</th><th>Remaining baad mein</th></tr>
+<tr><td>$100</td><td>286</td><td>2</td><td>86</td></tr>
+<tr><td>$50</td><td>86</td><td>1</td><td>36</td></tr>
+<tr><td>$20</td><td>36</td><td>1</td><td>16</td></tr>
+<tr><td>$10</td><td>16</td><td>1</td><td>6</td></tr>
+<tr><td>$5</td><td>6</td><td>1</td><td>1</td></tr>
+<tr><td>$1</td><td>1</td><td>1</td><td>0 ✓</td></tr>
+</table></div>
+<p>Agar end mein <code>remaining &gt; 0</code> bacha, toh exact amount nahi ban sakti, aur nikaale hue notes <b>wapas inventory mein daal dete hain (rollback)</b>.</p>
+<h3>Rollback on failure</h3>
+<p>Withdraw mein pehle account se paise kat'te hain. Agar baad mein ATM mein cash kam nikla ya exact notes nahi bane, toh <code>deposit()</code> se paise wapas kar dete hain.</p>
+<h3>State Factory (Singleton)</h3>
+<p><code>ATMStateFactory::instance()</code> se hi states banti hain, isliye state creation ek hi jagah hai.</p>
+<h3>Reset logic</h3>
+<p><code>resetATM()</code> card aur account clear karke ATM ko wapas Idle bana deta hai.</p>
+
+<h2>7. ATM ka State Machine</h2>
+<figure class="fig"><svg viewBox="0 0 760 240" role="img" aria-label="ATM state machine: Idle, HasCard, SelectOperation, Transaction, with return to Idle">
+<rect class="b" x="20" y="50" width="140" height="46" rx="8"/><text x="90" y="71" text-anchor="middle">IdleState</text><text class="s" x="90" y="86" text-anchor="middle">card ka wait</text>
+<rect class="b" x="210" y="50" width="150" height="46" rx="8"/><text x="285" y="71" text-anchor="middle">HasCardState</text><text class="s" x="285" y="86" text-anchor="middle">PIN ka wait</text>
+<rect class="k" x="420" y="50" width="160" height="46" rx="8"/><text x="500" y="71" text-anchor="middle">SelectOperationState</text><text class="s" x="500" y="86" text-anchor="middle">operation choice</text>
+<rect class="st" x="610" y="50" width="130" height="46" rx="8"/><text x="675" y="71" text-anchor="middle">TransactionState</text><text class="s" x="675" y="86" text-anchor="middle">asli kaam</text>
+<path class="l" d="M160 73H210M360 73H420M580 73H610"/>
+<text class="s" x="185" y="66" text-anchor="middle">insert</text><text class="s" x="390" y="66" text-anchor="middle">PIN ok</text><text class="s" x="595" y="66" text-anchor="middle">op</text>
+<path class="l" d="M675 50V24H500V50"/><text class="s" x="588" y="18" text-anchor="middle">done / fail</text>
+<path class="ld" d="M255 96V122H315V96"/><text class="s" x="285" y="138" text-anchor="middle">PIN galat</text>
+<path class="ld" d="M230 96V170H90V96M440 96V186H90V96M640 96V202H90V96"/>
+<text class="s" x="380" y="226" text-anchor="middle">returnCard / cancel: HasCard, SelectOperation, Transaction se wapas Idle</text>
+</svg><figcaption>Code mein fail hone par bhi seedha SelectOperationState banta hai, aur success par bhi wahi.</figcaption></figure>
+
+<h2>8. Code ka Full Block Diagram</h2>
+<figure class="fig"><svg viewBox="0 0 760 440" role="img" aria-label="Full block diagram of ATM C++ code: context, state interface, concrete states, factory, data classes and enums">
+<rect class="k" x="230" y="14" width="300" height="100" rx="8"/><text x="380" y="36" text-anchor="middle">ATMMachineContext</text>
+<text class="s" x="380" y="54" text-anchor="middle">currentState · currentCard · currentAccount</text>
+<text class="s" x="380" y="70" text-anchor="middle">insertCard · enterPin · selectOperation</text>
+<text class="s" x="380" y="86" text-anchor="middle">performTransaction · returnCard · cancel</text>
+<text class="s" x="380" y="102" text-anchor="middle">advanceState · resetATM</text>
+<rect class="c" x="8" y="14" width="150" height="46" rx="8"/><text x="83" y="35" text-anchor="middle">Card</text><text class="s" x="83" y="50" text-anchor="middle">number · pin · account</text>
+<rect class="c" x="8" y="74" width="150" height="46" rx="8"/><text x="83" y="95" text-anchor="middle">Account</text><text class="s" x="83" y="110" text-anchor="middle">balance · withdraw · deposit</text>
+<rect class="st" x="600" y="14" width="150" height="46" rx="8"/><text x="675" y="35" text-anchor="middle">ATMInventory</text><text class="s" x="675" y="50" text-anchor="middle">notes · dispenseCash</text>
+<path class="l" d="M230 37H158M230 97H158M530 37H600"/>
+<rect class="b" x="290" y="170" width="180" height="46" rx="8"/><text x="380" y="191" text-anchor="middle">ATMState (interface)</text><text class="s" x="380" y="206" text-anchor="middle">getStateName · next(context)</text>
+<path class="l" d="M380 114V170"/><text class="s" x="388" y="148">has-a current state</text>
+<rect class="b" x="560" y="170" width="190" height="46" rx="8"/><text x="655" y="191" text-anchor="middle">ATMStateFactory</text><text class="s" x="655" y="206" text-anchor="middle">Singleton · create*State()</text>
+<path class="l" d="M500 114V142H655V170"/><text class="s" x="580" y="136">states banata hai</text>
+<rect class="st" x="8" y="270" width="160" height="46" rx="8"/><text x="88" y="291" text-anchor="middle">IdleState</text><text class="s" x="88" y="306" text-anchor="middle">card ka wait</text>
+<rect class="st" x="190" y="270" width="160" height="46" rx="8"/><text x="270" y="291" text-anchor="middle">HasCardState</text><text class="s" x="270" y="306" text-anchor="middle">PIN verify</text>
+<rect class="st" x="372" y="270" width="170" height="46" rx="8"/><text x="457" y="291" text-anchor="middle">SelectOperationState</text><text class="s" x="457" y="306" text-anchor="middle">operation chuno</text>
+<rect class="st" x="564" y="270" width="180" height="46" rx="8"/><text x="654" y="291" text-anchor="middle">TransactionState</text><text class="s" x="654" y="306" text-anchor="middle">withdraw / balance</text>
+<path class="ld" d="M380 216V243H88V270"/><path class="ld" d="M380 216V243H270V270"/><path class="ld" d="M380 216V243H457V270"/><path class="ld" d="M380 216V243H654V270"/>
+<text class="s" x="380" y="345" text-anchor="middle">Har state apna next(context) likhti hai jo agli state return karti hai (dashed = inherits)</text>
+<rect class="b" x="8" y="378" width="742" height="48" rx="8"/><text x="379" y="399" text-anchor="middle">Enums</text><text class="s" x="379" y="415" text-anchor="middle">TransactionType (WITHDRAW_CASH, CHECK_BALANCE) · CashType (100, 50, 20, 10, 5, 1)</text>
+</svg><figcaption>Amber = context aur state selection · green = states aur inventory · blue = data (Card, Account) · grey = interface, factory, enums.</figcaption></figure>
+
+<h2>9. Withdraw ka Sequence</h2>
+<figure class="fig"><svg viewBox="0 0 760 370" role="img" aria-label="Withdraw sequence: account check, dispense, rollback on failure, success output">
+<rect class="c" x="10" y="8" width="120" height="36" rx="8"/><text x="70" y="31" text-anchor="middle">User</text>
+<rect class="k" x="210" y="8" width="120" height="36" rx="8"/><text x="270" y="31" text-anchor="middle">Context</text>
+<rect class="c" x="410" y="8" width="120" height="36" rx="8"/><text x="470" y="31" text-anchor="middle">Account</text>
+<rect class="st" x="610" y="8" width="120" height="36" rx="8"/><text x="670" y="31" text-anchor="middle">Inventory</text>
+<path class="life" d="M70 44V355M270 44V355M470 44V355M670 44V355"/>
+<path class="l" d="M70 90H270"/><text class="s" x="170" y="82" text-anchor="middle">1 performTransaction(100)</text>
+<path class="l" d="M270 130H470"/><text class="s" x="370" y="122" text-anchor="middle">2 withdraw(100)</text>
+<path class="ld" d="M470 170H270"/><text class="s" x="370" y="162" text-anchor="middle">3 true / false (Insufficient funds)</text>
+<path class="l" d="M270 210H670"/><text class="s" x="470" y="202" text-anchor="middle">4 hasSufficientCash + dispenseCash</text>
+<path class="ld" d="M670 250H270"/><text class="s" x="470" y="242" text-anchor="middle">5 notes map / empty</text>
+<path class="bad" d="M270 290H470"/><text class="s badt" x="370" y="282" text-anchor="middle">6 fail par deposit(100)</text>
+<path class="ld" d="M270 335H70"/><text class="s" x="170" y="327" text-anchor="middle">7 notes print + advanceState</text>
+</svg><figcaption>Step 6 sirf failure par hota hai. Success par seedha step 7.</figcaption></figure>
+<p><b>Demo output (tumhare main() ka):</b> card <code>654321</code> account se linked hai (balance 500). $100 withdraw par <code>1 x $100</code> milta hai aur balance <b>$400</b> dikhta hai.</p>
+
+<h2>10. Code mein ek compile fix</h2>
+<p><code>ATMMachineContext</code> ke methods mein <code>dynamic_pointer_cast</code> use hua hai, par us jagah tak <code>IdleState</code> sirf forward declare hua hai. <code>dynamic_pointer_cast</code> ko <b>complete type</b> chahiye, isliye compile error aa sakta hai. Fix: class ke andar sirf declaration rakho, aur body states ke baad likho.</p>
+<pre>class ATMMachineContext {
+public:
+    void insertCard(const Card &amp;card);   // sirf declaration
+    void enterPin(int pin);
+    // ...
+};
+
+// ... IdleState, HasCardState, ... poori define hone ke BAAD:
+void ATMMachineContext::insertCard(const Card &amp;card) {
+    if (dynamic_pointer_cast&lt;IdleState&gt;(currentState)) { /* ... */ }
+}</pre>
+
+<h2>11. Interview mein pehle clarify karne wale sawal</h2>
+<div class="q"><p>PIN kitni baar galat daal sakte hain? (3 baar ke baad card block?)</p></div>
+<div class="q"><p>Daily withdrawal limit hai?</p></div>
+<div class="q"><p>Sirf withdraw aur balance, ya deposit aur PIN change bhi?</p></div>
+<div class="q"><p>Receipt print karna hai?</p></div>
+<div class="q"><p>Cash dispense ka algorithm greedy chalega ya minimum notes chahiye?</p></div>
+<p>Jo interviewer na bole, usse <b>out of scope</b> bol sakte ho.</p>
+
+<div class="key"><h3 style="margin-top:0">Key Design Principle ⭐⭐⭐⭐⭐</h3><p><b>Interviewer chahe “Design ATM” bole ya “Design Cash Withdrawal System”, LLD wahi rehta hai: State Pattern + Card/Account/Inventory + greedy cash dispense with rollback.</b></p></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uber System Design Notes — Ride Service (Part 1 &amp; 2)</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+svg .t12{font-size:12px}
+a.chip{color:inherit;text-decoration:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:.9rem}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<h1>Uber System Design Notes</h1>
+<p class="sub">Checkpoint #3 · Ride Service (Part 1) and Checkpoint #4 · Ride Service (Part 2)</p>
+<div class="chips"><a class="chip" href="#part1">Part 1: Orchestrator</a><a class="chip" href="#part2">Part 2: Request flow and Ride Request vs Trip</a></div>
+<p class="lead">Our first natural checkpoint in the deep dive.</p>
+<div class="chips"><span class="chip">✅ Functional Requirements</span><span class="chip">✅ Non-Functional Requirements</span><span class="chip">✅ Capacity Estimation</span><span class="chip">✅ High-Level Design</span><span class="chip">✅ Ride Service (Part 1)</span></div>
+
+<h2 id="part1">1. Why do we need Ride Service?</h2>
+<p>Ride Service is the <b>entry point for all ride-related business workflows</b>. It acts as the <b>orchestrator</b> of the ride booking process.</p>
+<p>It <b>does not perform every task itself</b>. Instead, it coordinates multiple specialized services.</p>
+
+<h2>2. What is an Orchestrator?</h2>
+<p>An orchestrator is a service that <b>owns and coordinates the business workflow</b>. It decides:</p>
+<ul><li>What should happen next?</li><li>Which service should be called?</li><li>In what sequence should services execute?</li><li>What should happen if one step fails?</li></ul>
+<p>The individual services remain responsible for <b>how</b> they perform their own business logic.</p>
+
+<h2>3. Why use an Orchestrator?</h2>
+<p>A single rider action, “Book Ride”, is <b>not</b> a single backend operation. It triggers multiple internal operations.</p>
+<figure class="fig"><svg viewBox="0 0 760 160" role="img" aria-label="Book Ride expands into seven internal operations"><rect class="c" x="40" y="10" width="140" height="46" rx="8"/><text class="t12" x="110" y="37" text-anchor="middle">Book Ride</text><path class="l" d="M180 33H220"/><rect class="b" x="220" y="10" width="140" height="46" rx="8"/><text class="t12" x="290" y="30" text-anchor="middle">Calculate</text><text class="t12" x="290" y="46" text-anchor="middle">Fare</text><path class="l" d="M360 33H400"/><rect class="b" x="400" y="10" width="140" height="46" rx="8"/><text class="t12" x="470" y="30" text-anchor="middle">Find Nearby</text><text class="t12" x="470" y="46" text-anchor="middle">Drivers</text><path class="l" d="M540 33H580"/><rect class="b" x="580" y="10" width="140" height="46" rx="8"/><text class="t12" x="650" y="30" text-anchor="middle">Match</text><text class="t12" x="650" y="46" text-anchor="middle">Driver</text><path class="l" d="M650 56V78H200V100"/><rect class="b" x="130" y="100" width="140" height="46" rx="8"/><text class="t12" x="200" y="120" text-anchor="middle">Create</text><text class="t12" x="200" y="136" text-anchor="middle">Trip</text><path class="l" d="M270 123H310"/><rect class="b" x="310" y="100" width="140" height="46" rx="8"/><text class="t12" x="380" y="120" text-anchor="middle">Notify</text><text class="t12" x="380" y="136" text-anchor="middle">Rider</text><path class="l" d="M450 123H490"/><rect class="b" x="490" y="100" width="140" height="46" rx="8"/><text class="t12" x="560" y="120" text-anchor="middle">Notify</text><text class="t12" x="560" y="136" text-anchor="middle">Driver</text></svg><figcaption>One rider tap, seven backend operations.</figcaption></figure>
+<p>Instead of exposing all this complexity to the client, Ride Service coordinates the workflow.</p>
+
+<h2>4. Why not Option A? (Client Coordination)</h2>
+<figure class="fig"><svg viewBox="0 0 760 160" role="img" aria-label="Option A: the mobile app calls Pricing, Driver Location, Matching and Trip itself"><rect class="c" x="310" y="8" width="140" height="46" rx="8"/><text class="t12" x="380" y="35" text-anchor="middle">Mobile App</text><path class="ln" d="M380 54V84M125 84H635"/><rect class="b" x="55" y="104" width="140" height="46" rx="8"/><text class="t12" x="125" y="124" text-anchor="middle">Pricing</text><text class="t12" x="125" y="140" text-anchor="middle">Service</text><path class="l" d="M125 84V104"/><rect class="b" x="225" y="104" width="140" height="46" rx="8"/><text class="t12" x="295" y="124" text-anchor="middle">Driver Location</text><text class="t12" x="295" y="140" text-anchor="middle">Service</text><path class="l" d="M295 84V104"/><rect class="b" x="395" y="104" width="140" height="46" rx="8"/><text class="t12" x="465" y="124" text-anchor="middle">Matching</text><text class="t12" x="465" y="140" text-anchor="middle">Service</text><path class="l" d="M465 84V104"/><rect class="b" x="565" y="104" width="140" height="46" rx="8"/><text class="t12" x="635" y="124" text-anchor="middle">Trip</text><text class="t12" x="635" y="140" text-anchor="middle">Service</text><path class="l" d="M635 84V104"/></svg><figcaption>Client coordinates everything, so it must know every endpoint.</figcaption></figure>
+<div class="cols"><div class="pc"><p><b>Problems</b></p><ul><li>Client becomes tightly coupled to backend services.</li><li>Client must know every service endpoint.</li><li>Backend architecture leaks to the client.</li><li>More network round trips.</li><li>Higher latency.</li><li>Difficult to evolve backend without updating clients.</li></ul></div></div>
+
+<h2>5. Why not Option B? (Service Chaining)</h2>
+<figure class="fig"><svg viewBox="0 0 760 70" role="img" aria-label="Option B: Ride Service calls Pricing, which calls Driver Location, then Matching, then Trip"><rect class="b" x="20" y="12" width="128" height="46" rx="8"/><text class="t12" x="84" y="32" text-anchor="middle">Ride</text><text class="t12" x="84" y="48" text-anchor="middle">Service</text><path class="l" d="M148 35H168"/><rect class="b" x="168" y="12" width="128" height="46" rx="8"/><text class="t12" x="232" y="32" text-anchor="middle">Pricing</text><text class="t12" x="232" y="48" text-anchor="middle">Service</text><path class="l" d="M296 35H316"/><rect class="b" x="316" y="12" width="128" height="46" rx="8"/><text class="t12" x="380" y="32" text-anchor="middle">Driver Location</text><text class="t12" x="380" y="48" text-anchor="middle">Service</text><path class="l" d="M444 35H464"/><rect class="b" x="464" y="12" width="128" height="46" rx="8"/><text class="t12" x="528" y="32" text-anchor="middle">Matching</text><text class="t12" x="528" y="48" text-anchor="middle">Service</text><path class="l" d="M592 35H612"/><rect class="b" x="612" y="12" width="128" height="46" rx="8"/><text class="t12" x="676" y="32" text-anchor="middle">Trip</text><text class="t12" x="676" y="48" text-anchor="middle">Service</text></svg><figcaption>Each service calls the next. Nobody owns the whole workflow.</figcaption></figure>
+<p>No single service owns the complete workflow. Business rules become scattered.</p>
+<p>Example, a new requirement: <i>“Corporate users require manager approval before driver matching.”</i> Which service should implement it? Pricing? Matching? Trip? Ownership becomes unclear.</p>
+
+<h2>6. Why Option C? (Orchestration)</h2>
+<figure class="fig"><svg viewBox="0 0 760 160" role="img" aria-label="Option C: Ride Service calls Pricing, Driver Location, Matching, Trip and Notification directly"><rect class="b" x="316" y="8" width="128" height="46" rx="8"/><text class="t12" x="380" y="28" text-anchor="middle">Ride Service</text><text class="t12" x="380" y="44" text-anchor="middle">orchestrator</text><path class="ln" d="M380 54V84M84 84H676"/><rect class="b" x="20" y="104" width="128" height="46" rx="8"/><text class="t12" x="84" y="124" text-anchor="middle">Pricing</text><text class="t12" x="84" y="140" text-anchor="middle">Service</text><path class="l" d="M84 84V104"/><rect class="b" x="168" y="104" width="128" height="46" rx="8"/><text class="t12" x="232" y="124" text-anchor="middle">Driver Location</text><text class="t12" x="232" y="140" text-anchor="middle">Service</text><path class="l" d="M232 84V104"/><rect class="b" x="316" y="104" width="128" height="46" rx="8"/><text class="t12" x="380" y="124" text-anchor="middle">Matching</text><text class="t12" x="380" y="140" text-anchor="middle">Service</text><path class="l" d="M380 84V104"/><rect class="b" x="464" y="104" width="128" height="46" rx="8"/><text class="t12" x="528" y="124" text-anchor="middle">Trip</text><text class="t12" x="528" y="140" text-anchor="middle">Service</text><path class="l" d="M528 84V104"/><rect class="b" x="612" y="104" width="128" height="46" rx="8"/><text class="t12" x="676" y="124" text-anchor="middle">Notification</text><text class="t12" x="676" y="140" text-anchor="middle">Service</text><path class="l" d="M676 84V104"/></svg><figcaption>One owner of the workflow, with services kept independent.</figcaption></figure>
+<div class="cols"><div class="pc"><p><b>Advantages</b></p><ul><li>Single owner of business workflow.</li><li>Easier to modify business rules.</li><li>Better maintainability.</li><li>Cleaner separation of responsibilities.</li><li>Backend changes remain transparent to clients.</li></ul></div></div>
+
+<h2>7. Important Principle</h2>
+<p>The orchestrator coordinates the <b>business workflow</b>. It <b>does not need to know every internal implementation detail</b>.</p>
+<figure class="fig"><svg viewBox="0 0 760 120" role="img" aria-label="Ride Service only asks Pricing to calculate fare; Pricing talks to Routing internally"><rect class="zone" x="270" y="8" width="480" height="104" rx="10"/><text class="z" x="510" y="104" text-anchor="middle">HIDDEN FROM RIDE SERVICE</text><rect class="b" x="40" y="28" width="150" height="46" rx="8"/><text class="t12" x="115" y="55" text-anchor="middle">Ride Service</text><path class="l" d="M190 51H290"/><text class="s" x="240" y="43" text-anchor="middle">Calculate fare</text><rect class="b" x="290" y="28" width="150" height="46" rx="8"/><text class="t12" x="365" y="55" text-anchor="middle">Pricing Service</text><path class="l" d="M440 51H560"/><rect class="b" x="560" y="28" width="150" height="46" rx="8"/><text class="t12" x="635" y="55" text-anchor="middle">Routing Service</text></svg><figcaption>Ride Service asks for a fare. How Pricing computes it is not its concern.</figcaption></figure>
+<p>Ride Service only requests “Calculate fare.” It does <b>not</b> care how Pricing Service computes it. This is an example of <b>encapsulation</b>.</p>
+
+<h2>8. Synchronous vs Asynchronous Operations</h2>
+<p><b>Synchronous operations</b> are part of the rider’s immediate experience and must complete before responding. The rider cannot proceed without a fare estimate, availability of nearby drivers, and the driver matching result.</p>
+<p><b>Asynchronous operations</b> do <b>not</b> need to block the rider’s response: Notification Service, Analytics, Logging, Monitoring. After ride completion, Payment Service and then Rating Service can also happen after the main booking flow.</p>
+<figure class="fig"><svg viewBox="0 0 760 305" role="img" aria-label="Synchronous booking steps the rider waits for versus asynchronous work done in the background"><rect class="zone" x="2" y="4" width="756" height="100" rx="10"/><text class="z" x="14" y="22">SYNCHRONOUS — RIDER WAITS</text><rect class="c" x="20" y="40" width="128" height="46" rx="8"/><text class="t12" x="84" y="67" text-anchor="middle">Book Ride</text><path class="l" d="M148 63H168"/><rect class="b" x="168" y="40" width="128" height="46" rx="8"/><text class="t12" x="232" y="60" text-anchor="middle">Pricing</text><text class="t12" x="232" y="76" text-anchor="middle">Service</text><path class="l" d="M296 63H316"/><rect class="b" x="316" y="40" width="128" height="46" rx="8"/><text class="t12" x="380" y="60" text-anchor="middle">Driver Location</text><text class="t12" x="380" y="76" text-anchor="middle">Service</text><path class="l" d="M444 63H464"/><rect class="b" x="464" y="40" width="128" height="46" rx="8"/><text class="t12" x="528" y="60" text-anchor="middle">Matching</text><text class="t12" x="528" y="76" text-anchor="middle">Service</text><path class="l" d="M592 63H612"/><rect class="c" x="612" y="40" width="128" height="46" rx="8"/><text class="t12" x="676" y="60" text-anchor="middle">Response</text><text class="t12" x="676" y="76" text-anchor="middle">to Rider</text><rect class="zone" x="2" y="124" width="756" height="176" rx="10"/><text class="z" x="14" y="142">ASYNCHRONOUS — OFF THE CRITICAL PATH</text><rect class="b" x="94" y="160" width="128" height="46" rx="8"/><text class="t12" x="158" y="187" text-anchor="middle">Notification</text><rect class="b" x="242" y="160" width="128" height="46" rx="8"/><text class="t12" x="306" y="187" text-anchor="middle">Analytics</text><rect class="b" x="390" y="160" width="128" height="46" rx="8"/><text class="t12" x="454" y="187" text-anchor="middle">Logging</text><rect class="b" x="538" y="160" width="128" height="46" rx="8"/><text class="t12" x="602" y="187" text-anchor="middle">Monitoring</text><text class="s" x="14" y="259">after ride completion</text><rect class="b" x="242" y="236" width="128" height="46" rx="8"/><text class="t12" x="306" y="263" text-anchor="middle">Payment</text><path class="l" d="M370 259H390"/><rect class="b" x="390" y="236" width="128" height="46" rx="8"/><text class="t12" x="454" y="263" text-anchor="middle">Rating</text></svg><figcaption>Rider waits only for pricing, availability and matching. Everything else runs in the background.</figcaption></figure>
+
+<h2>9. Critical Path</h2>
+<p>The <b>critical path</b> is the minimum sequence of operations that <b>must</b> complete before the system can respond to the user.</p>
+<figure class="fig"><svg viewBox="0 0 760 100" role="img" aria-label="Critical path: Book Ride, Validation, Pricing, Driver Availability, Matching, Response"><rect class="zone" x="2" y="4" width="756" height="90" rx="10"/><text class="z" x="380" y="23" text-anchor="middle">CRITICAL PATH — MINIMUM WORK BEFORE RESPONDING</text><rect class="c" x="8" y="36" width="106" height="46" rx="8"/><text class="t12" x="61" y="63" text-anchor="middle">Book Ride</text><path class="l" d="M114 59H134"/><rect class="b" x="134" y="36" width="106" height="46" rx="8"/><text class="t12" x="187" y="63" text-anchor="middle">Validation</text><path class="l" d="M240 59H260"/><rect class="b" x="260" y="36" width="106" height="46" rx="8"/><text class="t12" x="313" y="63" text-anchor="middle">Pricing</text><path class="l" d="M366 59H386"/><rect class="b" x="386" y="36" width="106" height="46" rx="8"/><text class="t12" x="439" y="56" text-anchor="middle">Driver</text><text class="t12" x="439" y="72" text-anchor="middle">Availability</text><path class="l" d="M492 59H512"/><rect class="b" x="512" y="36" width="106" height="46" rx="8"/><text class="t12" x="565" y="63" text-anchor="middle">Matching</text><path class="l" d="M618 59H638"/><rect class="c" x="638" y="36" width="106" height="46" rx="8"/><text class="t12" x="691" y="63" text-anchor="middle">Response</text></svg><figcaption>Anything not on this line should ideally move outside the request.</figcaption></figure>
+<p>Everything else should ideally be moved outside the critical path to reduce latency.</p>
+
+<h2>10. Interview Keywords</h2>
+<p>If these terms naturally come up in your explanation, it signals senior-level thinking:</p>
+<div class="chips"><span class="chip">Orchestrator</span><span class="chip">Workflow Ownership</span><span class="chip">Separation of Concerns</span><span class="chip">Encapsulation</span><span class="chip">Critical Path</span><span class="chip">Synchronous vs Asynchronous</span><span class="chip">Loose Coupling</span><span class="chip">Maintainability</span><span class="chip">Business Workflow</span><span class="chip">Microservice Coordination</span></div>
+
+<h2>11. Common Interview Follow-up Questions</h2>
+<ol><li>Why not let the mobile app coordinate the workflow?</li><li>Why not let microservices call each other in a chain?</li><li>What happens if Matching Service fails?</li><li>Should Ride Service contain business logic or only orchestration?</li><li>Which operations belong on the critical path?</li><li>Which operations should be asynchronous?</li><li>How do you prevent Ride Service from becoming a bottleneck?</li></ol>
+
+<h2>12. Key Takeaways</h2>
+<div class="key"><h3 style="margin-top:0">Key Design Principle ⭐⭐⭐⭐⭐</h3>
+<ul><li>Ride Service is the <b>workflow coordinator</b>, not the owner of every business function.</li><li>A single user action often results in multiple backend operations.</li><li>The orchestrator keeps workflow logic centralized and services loosely coupled.</li><li>Keep the <b>critical path</b> as short as possible.</li><li>Defer non-essential work asynchronously to improve responsiveness.</li></ul></div>
+
+<h2>🎯 Next Chapter: Ride Service (Part 2)</h2>
+<p>We’ll answer questions such as:</p>
+<ul><li>What exactly happens inside Ride Service when a booking request arrives?</li><li>What should Ride Service store, and what should it never store?</li><li>What APIs should Ride Service expose?</li><li>How should Ride Service interact with the other services?</li><li>What failure scenarios should it handle?</li></ul>
+<p>This is where we’ll begin designing Ride Service like a real production system, while keeping the discussion interview-oriented rather than code-oriented.</p>
+
+<h1 id="part2" style="margin-top:64px;padding-top:22px;border-top:3px solid var(--kaf)">Checkpoint #4 · Ride Service (Part 2)</h1>
+<p class="sub">Request flow, validations, product workflow, Ride Request vs Trip</p>
+
+<h2>1. Initial Request Flow</h2>
+<p>The backend receives a booking request only after the rider confirms the selected cab.</p>
+<p>Typical request:</p>
+<pre><code>POST /rides/book</code></pre>
+<p>Contains:</p>
+<ul><li>Rider ID</li><li>Pickup Location</li><li>Destination</li><li>Selected Cab Type</li><li>Payment Preference (optional)</li></ul>
+
+<h2>2. Business Validation Flow</h2>
+<p>Authentication is already handled by the API Gateway. Ride Service focuses on business validations.</p>
+<figure class="fig"><svg viewBox="0 0 760 372" role="img" aria-label="Validation pipeline from receiving the request to proceeding with ride booking"><rect class="b" x="240" y="10" width="280" height="42" rx="8"/><text class="t12" x="380" y="35" text-anchor="middle">Receive Request</text><path class="l" d="M380 52V72"/><rect class="b" x="240" y="72" width="280" height="42" rx="8"/><text class="t12" x="380" y="97" text-anchor="middle">Validate Request</text><path class="l" d="M380 114V134"/><rect class="b" x="240" y="134" width="280" height="42" rx="8"/><text class="t12" x="380" y="159" text-anchor="middle">Validate Pickup &amp; Destination</text><path class="l" d="M380 176V196"/><rect class="b" x="240" y="196" width="280" height="42" rx="8"/><text class="t12" x="380" y="221" text-anchor="middle">Check Rider Eligibility</text><path class="l" d="M380 238V258"/><rect class="b" x="240" y="258" width="280" height="42" rx="8"/><text class="t12" x="380" y="283" text-anchor="middle">Check Existing Active Ride</text><path class="l" d="M380 300V320"/><rect class="b" x="240" y="320" width="280" height="42" rx="8"/><text class="t12" x="380" y="345" text-anchor="middle">Proceed with Ride Booking</text></svg><figcaption>Authentication is already done at the API Gateway. Ride Service runs only business validations.</figcaption></figure>
+<p>Typical validations:</p>
+<ul><li>Mandatory fields exist.</li><li>Pickup/Destination are serviceable.</li><li>Rider account is eligible.</li><li>Rider doesn’t already have an active ride.</li></ul>
+
+<h2>3. Product Workflow</h2>
+<p>One important realization: the user journey is <b>not</b>:</p>
+<figure class="fig"><svg viewBox="0 0 760 72" role="img" aria-label="Incorrect assumed journey: Book Ride, Pricing, Driver Search"><rect class="b" x="95" y="14" width="150" height="46" rx="8"/><text class="t12" x="170" y="41" text-anchor="middle">Book Ride</text><path class="bad" d="M245 37H305"/><text class="s badt" x="275" y="30" text-anchor="middle">✕</text><rect class="b" x="305" y="14" width="150" height="46" rx="8"/><text class="t12" x="380" y="41" text-anchor="middle">Pricing</text><path class="bad" d="M455 37H515"/><text class="s badt" x="485" y="30" text-anchor="middle">✕</text><rect class="b" x="515" y="14" width="150" height="46" rx="8"/><text class="t12" x="590" y="41" text-anchor="middle">Driver Search</text></svg><figcaption>Not the real product journey.</figcaption></figure>
+<p>The actual product flow is:</p>
+<figure class="fig"><svg viewBox="0 0 760 160" role="img" aria-label="Actual product flow from entering pickup to Ride Service starting the booking workflow"><rect class="c" x="40" y="10" width="140" height="46" rx="8"/><text class="t12" x="110" y="37" text-anchor="middle">Enter Pickup</text><path class="l" d="M180 33H220"/><rect class="c" x="220" y="10" width="140" height="46" rx="8"/><text class="t12" x="290" y="37" text-anchor="middle">Enter Destination</text><path class="l" d="M360 33H400"/><rect class="b" x="400" y="10" width="140" height="46" rx="8"/><text class="t12" x="470" y="37" text-anchor="middle">Pricing Service</text><path class="l" d="M540 33H580"/><rect class="c" x="580" y="10" width="140" height="46" rx="8"/><text class="t12" x="650" y="37" text-anchor="middle">Show Fare Options</text><path class="l" d="M650 56V78H200V100"/><rect class="c" x="130" y="100" width="140" height="46" rx="8"/><text class="t12" x="200" y="127" text-anchor="middle">User Selects Cab</text><path class="l" d="M270 123H310"/><rect class="c" x="310" y="100" width="140" height="46" rx="8"/><text class="t12" x="380" y="127" text-anchor="middle">User Confirms Ride</text><path class="l" d="M450 123H490"/><rect class="b" x="490" y="100" width="140" height="46" rx="8"/><text class="t12" x="560" y="120" text-anchor="middle">Ride Service starts</text><text class="t12" x="560" y="136" text-anchor="middle">booking workflow</text></svg><figcaption>Blue boxes are rider actions. The backend booking workflow starts only after the rider confirms.</figcaption></figure>
+<p>The backend must always follow the product flow.</p>
+
+<h2>4. Why Pricing Comes Before Driver Search</h2>
+<ul><li>User may reject the fare.</li><li>Avoid unnecessary driver search.</li><li>Reduce backend load.</li><li>Improve overall system efficiency.</li></ul>
+
+<h2>5. Creating Ride Request Before Matching</h2>
+<p>Chosen design:</p>
+<figure class="fig"><svg viewBox="0 0 760 160" role="img" aria-label="Confirm Ride, then Create Ride Request saved to the database, then Driver Discovery, then Matching"><rect class="c" x="20" y="10" width="150" height="46" rx="8"/><text class="t12" x="95" y="37" text-anchor="middle">Confirm Ride</text><path class="l" d="M170 33H210"/><rect class="b" x="210" y="10" width="150" height="46" rx="8"/><text class="t12" x="285" y="37" text-anchor="middle">Create Ride Request</text><path class="l" d="M360 33H400"/><rect class="b" x="400" y="10" width="150" height="46" rx="8"/><text class="t12" x="475" y="37" text-anchor="middle">Driver Discovery</text><path class="l" d="M550 33H590"/><rect class="b" x="590" y="10" width="150" height="46" rx="8"/><text class="t12" x="665" y="37" text-anchor="middle">Matching</text><rect class="st" x="210" y="104" width="150" height="46" rx="8"/><text class="t12" x="285" y="131" text-anchor="middle">Database</text><path class="l" d="M285 56V104"/><text class="s" x="297" y="84">saved before searching</text></svg><figcaption>The request is stored first, so the workflow can resume after a failure.</figcaption></figure>
+<p>Reasons:</p>
+<ul><li>Better recoverability.</li><li>Easier retries.</li><li>Complete audit history.</li><li>Useful analytics.</li><li>Better debugging.</li><li>Ride workflow can resume after failures.</li></ul>
+
+<h2>6. Ride Request vs Trip</h2>
+<p>These are different business entities.</p>
+<div class="cols"><div class="pc"><p><b>Ride Request</b></p><p>Represents the booking attempt.</p><p>Possible states: CREATED, SEARCHING, MATCHED, FAILED, CANCELLED</p></div><div class="pc"><p><b>Trip</b></p><p>Created only after a driver accepts.</p><p>Possible states: DRIVER_ASSIGNED, DRIVER_ARRIVING, RIDE_STARTED, RIDE_COMPLETED</p></div></div>
+<figure class="fig"><svg viewBox="0 0 760 262" role="img" aria-label="Ride Request states and Trip states, with Trip created after the driver accepts"><rect class="zone" x="2" y="4" width="756" height="86" rx="10"/><text class="z" x="14" y="22">RIDE REQUEST — THE BOOKING ATTEMPT</text><rect class="b" x="20" y="34" width="128" height="46" rx="8"/><text class="t12" x="84" y="61" text-anchor="middle">CREATED</text><path class="l" d="M148 57H168"/><rect class="b" x="168" y="34" width="128" height="46" rx="8"/><text class="t12" x="232" y="61" text-anchor="middle">SEARCHING</text><path class="l" d="M296 57H316"/><rect class="b" x="316" y="34" width="128" height="46" rx="8"/><text class="t12" x="380" y="61" text-anchor="middle">MATCHED</text><rect class="b" x="464" y="34" width="128" height="46" rx="8"/><text class="t12" x="528" y="61" text-anchor="middle">FAILED</text><rect class="b" x="612" y="34" width="128" height="46" rx="8"/><text class="t12" x="676" y="61" text-anchor="middle">CANCELLED</text><rect class="zone" x="2" y="150" width="756" height="100" rx="10"/><text class="z" x="748" y="168" text-anchor="end">TRIP — CREATED ONLY AFTER A DRIVER ACCEPTS</text><rect class="b" x="94" y="190" width="128" height="46" rx="8"/><text class="t12" x="158" y="217" text-anchor="middle">DRIVER_ASSIGNED</text><path class="l" d="M222 213H242"/><rect class="b" x="242" y="190" width="128" height="46" rx="8"/><text class="t12" x="306" y="217" text-anchor="middle">DRIVER_ARRIVING</text><path class="l" d="M370 213H390"/><rect class="b" x="390" y="190" width="128" height="46" rx="8"/><text class="t12" x="454" y="217" text-anchor="middle">RIDE_STARTED</text><path class="l" d="M518 213H538"/><rect class="b" x="538" y="190" width="128" height="46" rx="8"/><text class="t12" x="602" y="217" text-anchor="middle">RIDE_COMPLETED</text><path class="ld" d="M380 80V118H158V190"/><text class="s" x="390" y="112">driver accepts</text></svg><figcaption>FAILED and CANCELLED are the other possible Ride Request states. Failed attempts never become trips.</figcaption></figure>
+<p>This separation keeps failed booking attempts separate from actual trips.</p>
+
+<h2>7. Important Design Decisions</h2>
+<ul><li>Ride Service owns the booking workflow.</li><li>Pricing happens before driver discovery.</li><li>Driver discovery starts only after rider confirmation.</li><li>Create a Ride Request before searching for drivers.</li><li>Trip begins only after successful driver assignment.</li></ul>
+
+<h2>8. Trade-offs Discussed</h2>
+<h3>Create Ride First</h3>
+<div class="cols"><div class="pc"><p><b>Advantages</b></p><ul><li>Reliable recovery.</li><li>Analytics.</li><li>Audit trail.</li><li>Easier retries.</li></ul></div><div class="pc"><p><b>Disadvantages</b></p><ul><li>Database contains failed ride requests.</li></ul></div></div>
+<h3>Search Drivers First</h3>
+<div class="cols"><div class="pc"><p><b>Advantages</b></p><ul><li>Cleaner database.</li></ul></div><div class="pc"><p><b>Disadvantages</b></p><ul><li>Harder recovery.</li><li>Loss of workflow state after failures.</li><li>More difficult retries.</li></ul></div></div>
+<div class="key"><h3 style="margin-top:0">Our Preferred Approach ⭐⭐⭐⭐⭐</h3><p><b>Create the Ride Request first.</b></p></div>
+
+<h2>9. Interview Keywords</h2>
+<div class="chips"><span class="chip">Product Workflow</span><span class="chip">Business Validation</span><span class="chip">Ride Request</span><span class="chip">Trip</span><span class="chip">Reliability</span><span class="chip">Recoverability</span><span class="chip">Audit Trail</span><span class="chip">Workflow State</span><span class="chip">User Experience</span><span class="chip">Resource Optimization</span></div>
+
+<h2>10. Common Interview Questions</h2>
+<ol><li>Why not search for drivers before pricing?</li><li>Why create the Ride Request before matching?</li><li>What’s the difference between a Ride Request and a Trip?</li><li>Why validate before calling downstream services?</li><li>What happens if no drivers are available?</li><li>How would the workflow recover after a service failure?</li></ol>
+</main>
+</body>
+</html>

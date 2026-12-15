@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Google Drive System Design — Upload Pipeline Refinement</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<h1>Google Drive System Design</h1>
+<p class="sub">Upload Pipeline Design Refinement (Production Version)</p>
+<p class="lead">We just improved our original Google Drive design through engineering discussion. These are exactly the kinds of refinements that happen during architecture reviews at companies, so these notes deserve a place in your Google Drive notes.</p>
+
+<h2>Why are we refining the upload pipeline?</h2>
+<p>Initially, we designed the upload flow like this. This works.</p>
+<figure class="fig"><svg viewBox="0 0 760 80" role="img" aria-label="Original upload flow">
+<rect class="c" x="8" y="18" width="118" height="44" rx="8"/><text x="67" y="45" text-anchor="middle">Client</text>
+<rect class="b" x="204" y="18" width="130" height="44" rx="8"/><text x="269" y="45" text-anchor="middle">Upload Service</text>
+<rect class="st" x="412" y="18" width="130" height="44" rx="8"/><text x="477" y="45" text-anchor="middle">Object Storage</text>
+<rect class="b" x="620" y="18" width="132" height="44" rx="8"/><text x="686" y="45" text-anchor="middle">Metadata Service</text>
+<path class="l" d="M126 40H204"/><path class="l" d="M334 40H412"/><path class="l" d="M542 40H620"/></svg><figcaption>Original design: everything in one straight line.</figcaption></figure>
+<p>But during our discussion, we realized two important things:</p>
+<ol><li><b>Chunk Upload</b> is a latency-sensitive operation.</li><li><b>Post-upload processing</b> is asynchronous and involves multiple services.</li></ol>
+<p>Therefore, we split the upload pipeline into <b>two distinct phases</b>.</p>
+
+<h2>Phase 1 — Chunk Upload</h2>
+<h3>Goal</h3>
+<p>Store every chunk safely with idempotency, resume capability and low latency, without involving unnecessary services.</p>
+
+<h3>Step 1 — Upload Session Creation</h3>
+<p>The client first requests an upload session. Upload Service generates a Session ID and Pre-Signed URLs, saves the session in the Upload Session Store, and returns Session ID + URLs.</p>
+<figure class="fig"><svg viewBox="0 0 760 170" role="img" aria-label="Upload session creation">
+<rect class="c" x="8" y="20" width="130" height="56" rx="8"/><text x="73" y="53" text-anchor="middle">Client</text>
+<rect class="b" x="270" y="20" width="200" height="56" rx="8"/><text x="370" y="44" text-anchor="middle">Upload Service</text><text class="s" x="370" y="62" text-anchor="middle">Session ID + Pre-Signed URLs</text>
+<rect class="st" x="602" y="20" width="150" height="56" rx="8"/><text x="677" y="44" text-anchor="middle">Upload Session</text><text x="677" y="62" text-anchor="middle">Store</text>
+<path class="l" d="M138 40H270"/><text class="s" x="204" y="32" text-anchor="middle">1 request session</text>
+<path class="l" d="M470 48H602"/><text class="s" x="536" y="40" text-anchor="middle">2 save session</text>
+<path class="ld" d="M370 76V140H73V76"/><text class="s" x="222" y="132" text-anchor="middle">3 return Session ID + URLs</text></svg></figure>
+<pre>Session ID      : S123
+Total Chunks    : 100
+Uploaded Chunks : {}</pre>
+
+<h3>Step 2 — Upload Individual Chunk</h3>
+<p>Now the Upload Service is <b>no longer in the data path</b>. The client uploads directly to Object Storage using the Pre-Signed URL (PUT Chunk #10).</p>
+
+<h3>Step 3 — Object Storage Responds</h3>
+<p>After storing the chunk, Object Storage returns <code>HTTP 200 OK</code> to the client.</p>
+<p><b>Important:</b> Object Storage does <b>NOT</b> notify Upload Service. It only replies to the client because the client initiated the upload.</p>
+
+<h3>Step 4 — Client Updates Upload Service</h3>
+<p>Since the client already knows the upload succeeded, it informs Upload Service, which updates the Upload Session Store.</p>
+<figure class="fig"><svg viewBox="0 0 760 280" role="img" aria-label="Chunk upload sequence">
+<rect class="c" x="30" y="8" width="130" height="36" rx="8"/><text x="95" y="31" text-anchor="middle">Client</text>
+<rect class="st" x="215" y="8" width="130" height="36" rx="8"/><text x="280" y="31" text-anchor="middle">Object Storage</text>
+<rect class="b" x="400" y="8" width="130" height="36" rx="8"/><text x="465" y="31" text-anchor="middle">Upload Service</text>
+<rect class="st" x="585" y="8" width="150" height="36" rx="8"/><text x="660" y="31" text-anchor="middle">Session Store</text>
+<path class="life" d="M95 44V265M280 44V265M465 44V265M660 44V265"/>
+<path class="l" d="M95 90H280"/><text class="s" x="188" y="82" text-anchor="middle">Step 2: PUT chunk #10 (pre-signed URL)</text>
+<path class="ld" d="M280 135H95"/><text class="s" x="188" y="127" text-anchor="middle">Step 3: 200 OK</text>
+<path class="l" d="M95 180H465"/><text class="s" x="280" y="172" text-anchor="middle">Step 4: report "chunk 10 uploaded"</text>
+<path class="l" d="M465 225H660"/><text class="s" x="562" y="217" text-anchor="middle">update Uploaded Chunks {10}</text>
+<path class="bad" d="M280 252H465"/><text class="s badt" x="372" y="246" text-anchor="middle">✕ no direct notification</text></svg><figcaption>Upload Service stays out of the data path; the client carries the acknowledgement.</figcaption></figure>
+<div class="tw"><table><tr><th>After</th><th>Session S123 — Uploaded Chunks</th></tr><tr><td>Before</td><td><code>{}</code></td></tr><tr><td>Chunk 10</td><td><code>{10}</code></td></tr><tr><td>Chunk 11</td><td><code>{10, 11}</code></td></tr><tr><td>Chunk 12</td><td><code>{10, 11, 12}</code></td></tr></table></div>
+
+<h3>Why doesn’t Object Storage update Upload Service directly?</h3>
+<p>Because that would require an Object Storage → Upload Service call for every uploaded chunk. A 2 GB file means 2000 chunks, which would generate <b>2000 server-to-server notifications</b> for one upload.</p>
+<p>Instead, the client already receives the acknowledgment, so letting the client update Upload Service is simpler and avoids unnecessary infrastructure.</p>
+
+<h3>Responsibilities in Chunk Upload</h3>
+<div class="tw"><table><tr><th>Component</th><th>Responsibility</th></tr>
+<tr><td>Client</td><td>Upload chunk and report success</td></tr>
+<tr><td>Upload Service</td><td>Manage upload sessions and progress</td></tr>
+<tr><td>Object Storage</td><td>Store chunk bytes</td></tr>
+<tr><td>Upload Session Store</td><td>Track uploaded chunks</td></tr></table></div>
+<p>Notice that <b>Metadata Service is not involved</b>. Metadata is not created while individual chunks are arriving.</p>
+
+<h3>Why not create metadata after every chunk?</h3>
+<p>Suppose Movie.mp4 has 1000 chunks. After only 400 chunks the file is still incomplete. If metadata already exists, users could see Movie.mp4 even though 60% of the data is missing. Therefore, Metadata Service waits until <b>all chunks are uploaded</b>.</p>
+
+<h2>Phase 2 — Object Finalization</h2>
+<p>After every chunk has been uploaded, the client sends <code>CompleteUpload(Session123)</code> to Upload Service. Upload Service verifies that all chunks have arrived, then asks Object Storage to <b>Finalize Object</b>. Object Storage assembles Chunk1, Chunk2, Chunk3 … Chunk100 into one logical object.</p>
+
+<h3>Two Possible Designs</h3>
+<h3>Design A — Direct Metadata Update</h3>
+<figure class="fig"><svg viewBox="0 0 760 90" role="img" aria-label="Design A direct metadata update">
+<rect class="c" x="8" y="22" width="118" height="46" rx="8"/><text x="67" y="49" text-anchor="middle">Client</text>
+<rect class="b" x="156" y="22" width="118" height="46" rx="8"/><text x="215" y="49" text-anchor="middle">Upload Service</text>
+<rect class="st" x="304" y="22" width="118" height="46" rx="8"/><text x="363" y="49" text-anchor="middle">Object Storage</text>
+<rect class="b" x="452" y="22" width="118" height="46" rx="8"/><text x="511" y="43" text-anchor="middle">Metadata</text><text x="511" y="58" text-anchor="middle">Service</text>
+<rect class="st" x="600" y="22" width="130" height="46" rx="8"/><text x="665" y="43" text-anchor="middle">Metadata</text><text x="665" y="58" text-anchor="middle">Database</text>
+<path class="l" d="M126 45H156"/><path class="l" d="M274 45H304"/><path class="l" d="M422 45H452"/><path class="l" d="M570 45H600"/></svg><figcaption>Design A: a single chain, Upload Service must orchestrate everything.</figcaption></figure>
+<div class="cols"><div class="pc"><p><b>Advantages</b></p><ul><li>Very simple.</li><li>Easy to understand.</li><li>Metadata becomes available immediately.</li></ul></div>
+<div class="pc"><p><b>Disadvantages</b></p><p>Upload Service becomes responsible for upload orchestration <i>and</i> metadata creation. This creates <b>tight coupling</b>. If tomorrow we add more post-processing tasks, Upload Service must know about each of them.</p></div></div>
+
+<h3>Design B — Event-Driven Finalization (Recommended)</h3>
+<p>After finalization, Object Storage publishes an <b>Object Finalized Event</b> to Kafka. Now Kafka fans out the event.</p>
+<figure class="fig"><svg viewBox="0 0 760 300" role="img" aria-label="Design B event-driven finalization">
+<rect class="c" x="8" y="14" width="118" height="46" rx="8"/><text x="67" y="41" text-anchor="middle">Client</text>
+<rect class="b" x="156" y="14" width="118" height="46" rx="8"/><text x="215" y="35" text-anchor="middle">Upload</text><text x="215" y="50" text-anchor="middle">Service</text>
+<rect class="st" x="304" y="14" width="118" height="46" rx="8"/><text x="363" y="35" text-anchor="middle">Object</text><text x="363" y="50" text-anchor="middle">Storage</text>
+<rect class="k" x="470" y="14" width="150" height="46" rx="8"/><text x="545" y="35" text-anchor="middle">Kafka</text><text class="s" x="545" y="50" text-anchor="middle">Object Finalized topic</text>
+<path class="l" d="M126 37H156"/><text class="s" x="141" y="9" text-anchor="middle">Complete</text>
+<path class="l" d="M274 37H304"/><path class="l" d="M422 37H470"/><text class="s" x="446" y="9" text-anchor="middle">event</text>
+<path class="ln" d="M545 60V100M65 100H695"/>
+<path class="l" d="M65 100V130"/><path class="l" d="M188 100V130"/><path class="l" d="M311 100V130"/><path class="l" d="M434 100V130"/><path class="l" d="M557 100V130"/><path class="l" d="M680 100V130"/>
+<rect class="b" x="10" y="130" width="110" height="46" rx="8"/><text x="65" y="150" text-anchor="middle">Metadata</text><text x="65" y="165" text-anchor="middle">Service</text>
+<rect class="b" x="133" y="130" width="110" height="46" rx="8"/><text x="188" y="150" text-anchor="middle">Search</text><text x="188" y="165" text-anchor="middle">Index</text>
+<rect class="b" x="256" y="130" width="110" height="46" rx="8"/><text x="311" y="150" text-anchor="middle">Notification</text><text x="311" y="165" text-anchor="middle">Service</text>
+<rect class="b" x="379" y="130" width="110" height="46" rx="8"/><text x="434" y="158" text-anchor="middle">Analytics</text>
+<rect class="b" x="502" y="130" width="110" height="46" rx="8"/><text x="557" y="150" text-anchor="middle">Audit</text><text x="557" y="165" text-anchor="middle">Service</text>
+<rect class="b fut" x="625" y="130" width="110" height="46" rx="8"/><text x="680" y="150" text-anchor="middle">AI Tagging</text><text class="s" x="680" y="165" text-anchor="middle">(future)</text>
+<path class="l" d="M65 176V220"/>
+<rect class="st" x="10" y="220" width="110" height="46" rx="8"/><text x="65" y="240" text-anchor="middle">Metadata</text><text x="65" y="255" text-anchor="middle">Database</text>
+<text class="s" x="400" y="250">Each consumer scales and fails independently.</text></svg><figcaption>Design B: one event, many independent consumers. Adding a consumer needs no change to Upload Service.</figcaption></figure>
+
+<h3>Why Kafka is a Better Choice Here</h3>
+<p>Unlike chunk uploads, object finalization happens <b>one time per file</b>. For a 2 GB file with 2000 chunks: Chunk Upload = 2000 requests, Finalization = 1 event. Therefore, Kafka overhead is very small, but the benefit is huge.</p>
+
+<h3>Benefits of Event-Driven Finalization</h3>
+<p><b>Loose Coupling</b> — Upload Service doesn’t need to know about Search, Notification, Analytics, Audit or future services. It simply finalizes the upload.</p>
+<p><b>Easy Fan-Out</b> — One event, many consumers (Metadata Service, Search Index, Analytics, Notification Service, Audit Service, Future AI Tagging Service). Adding a new consumer does not require changes to Upload Service.</p>
+<p><b>Scalability</b> — Each consumer scales independently. If Analytics is slow, Metadata Service is unaffected. If Notification is down, Search continues processing.</p>
+
+<h3>Why NOT use Kafka for Chunk Upload?</h3>
+<p>Chunk uploads are on the <b>critical path</b>. The client is waiting for an immediate answer. If every chunk required Chunk Uploaded → Kafka → Worker → Upload Session Update, then:</p>
+<ul><li>latency increases,</li><li>thousands of unnecessary events are generated,</li><li>retries become more complex.</li></ul>
+<p>Therefore, Chunk Upload remains <b>synchronous</b>.</p>
+
+<h2>Final Architecture</h2>
+<p>Both phases together: a synchronous critical path on top, and an event-driven post-processing plane below.</p>
+<figure class="fig"><svg viewBox="0 0 760 520" role="img" aria-label="Final architecture block diagram">
+<rect class="zone" x="6" y="6" width="748" height="238" rx="12"/><text class="z" x="20" y="26">PHASE 1 — CHUNK UPLOAD (SYNCHRONOUS, CRITICAL PATH)</text>
+<rect class="c" x="30" y="40" width="120" height="190" rx="8"/><text x="90" y="130" text-anchor="middle">Client</text>
+<rect class="b" x="330" y="40" width="150" height="80" rx="8"/><text x="405" y="76" text-anchor="middle">Upload Service</text><text class="s" x="405" y="94" text-anchor="middle">sessions + progress</text>
+<rect class="st" x="330" y="165" width="150" height="62" rx="8"/><text x="405" y="192" text-anchor="middle">Object Storage</text><text class="s" x="405" y="210" text-anchor="middle">chunk bytes</text>
+<rect class="st" x="600" y="40" width="140" height="80" rx="8"/><text x="670" y="76" text-anchor="middle">Upload Session</text><text x="670" y="92" text-anchor="middle">Store</text>
+<path class="l" d="M150 60H330"/><text class="s" x="240" y="53" text-anchor="middle">1 create session</text>
+<path class="ld" d="M330 80H150"/><text class="s" x="240" y="94" text-anchor="middle">pre-signed URLs</text>
+<path class="l" d="M150 112H330"/><text class="s" x="240" y="107" text-anchor="middle">4 chunk done</text>
+<path class="l" d="M150 180H330"/><text class="s" x="240" y="173" text-anchor="middle">2 PUT chunk (direct)</text>
+<path class="ld" d="M330 205H150"/><text class="s" x="240" y="220" text-anchor="middle">3 200 OK</text>
+<path class="l" d="M480 80H600"/><text class="s" x="540" y="73" text-anchor="middle">5 update</text>
+<rect class="zone" x="6" y="256" width="748" height="258" rx="12"/><text class="z" x="20" y="276">PHASE 2 — OBJECT FINALIZATION (EVENT-DRIVEN)</text>
+<rect class="c" x="25" y="292" width="105" height="46" rx="8"/><text x="77" y="313" text-anchor="middle">Client</text><text class="s" x="77" y="328" text-anchor="middle">CompleteUpload()</text>
+<rect class="b" x="165" y="292" width="115" height="46" rx="8"/><text x="222" y="313" text-anchor="middle">Upload Service</text><text class="s" x="222" y="328" text-anchor="middle">all chunks here?</text>
+<rect class="st" x="315" y="292" width="120" height="46" rx="8"/><text x="375" y="313" text-anchor="middle">Object Storage</text><text class="s" x="375" y="328" text-anchor="middle">finalize object</text>
+<rect class="k" x="480" y="292" width="140" height="46" rx="8"/><text x="550" y="313" text-anchor="middle">Kafka</text><text class="s" x="550" y="328" text-anchor="middle">Object Finalized</text>
+<path class="l" d="M130 315H165"/><path class="l" d="M280 315H315"/><path class="l" d="M435 315H480"/>
+<path class="ln" d="M550 338V372M85 372H665"/>
+<path class="l" d="M85 372V396"/><path class="l" d="M230 372V396"/><path class="l" d="M375 372V396"/><path class="l" d="M520 372V396"/><path class="l" d="M665 372V396"/>
+<rect class="b" x="25" y="396" width="120" height="42" rx="8"/><text x="85" y="415" text-anchor="middle">Metadata</text><text x="85" y="430" text-anchor="middle">Service</text>
+<rect class="b" x="170" y="396" width="120" height="42" rx="8"/><text x="230" y="422" text-anchor="middle">Search Index</text>
+<rect class="b" x="315" y="396" width="120" height="42" rx="8"/><text x="375" y="415" text-anchor="middle">Notification</text><text x="375" y="430" text-anchor="middle">Service</text>
+<rect class="b" x="460" y="396" width="120" height="42" rx="8"/><text x="520" y="422" text-anchor="middle">Analytics</text>
+<rect class="b" x="605" y="396" width="120" height="42" rx="8"/><text x="665" y="415" text-anchor="middle">Audit</text><text x="665" y="430" text-anchor="middle">Service</text>
+<path class="l" d="M85 438V462"/>
+<rect class="st" x="25" y="462" width="120" height="40" rx="8"/><text x="85" y="486" text-anchor="middle">Metadata DB</text>
+<text class="s" x="200" y="486">File becomes visible to users only after this point.</text></svg></figure>
+
+<h2>Interview Discussion</h2>
+<div class="q"><p><b>Interviewer:</b> Why don’t you use Kafka during chunk upload?</p>
+<p><b>Answer:</b> Chunk upload is latency-sensitive and on the critical path. The client needs an immediate acknowledgement. Publishing every chunk to Kafka would create thousands of events for a single file, increasing latency and operational overhead. Therefore, chunk progress is updated synchronously through the Upload Service.</p></div>
+<div class="q"><p><b>Interviewer:</b> Why introduce Kafka after object finalization?</p>
+<p><b>Answer:</b> Object finalization occurs only once per file and triggers multiple independent downstream tasks such as metadata creation, search indexing, notifications, analytics, and auditing. Kafka enables loose coupling and efficient fan-out, allowing each consumer to process the event independently and scale on its own.</p></div>
+
+<div class="key"><h3 style="margin-top:0">Key Design Principle ⭐⭐⭐⭐⭐</h3>
+<p><b>Use synchronous communication for operations that are on the user’s critical path and require an immediate response. Use asynchronous event-driven communication for independent post-processing tasks where slight latency is acceptable and multiple services need to react to the same event.</b></p>
+<p>This principle isn’t limited to Google Drive—it applies to systems like YouTube (video processing), Amazon (order processing), Uber (ride events), and many other distributed systems. It’s one of the most valuable architectural patterns to recognize in system design interviews.</p></div>
+</main>
+</body>
+</html>

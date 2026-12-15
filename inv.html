@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inventory Management System LLD</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<style>pre{background:#0f172a!important;color:#e2e8f0!important;border-left:4px solid #a78bfa;border-radius:10px;padding:.8rem 1rem;overflow-x:auto}.tc{color:#64748b;font-style:italic}.ts{color:#fbbf24}.tk{color:#f472b6;font-weight:600}.tt{color:#22d3ee}.tn{color:#fb923c}:not(pre)>code{background:#7c3aed1f;color:#7c3aed;padding:.05rem .35rem;border-radius:5px}h2{padding:.35rem .7rem;border-left:6px solid var(--qc,#7c3aed);border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--qc,#7c3aed) 18%,transparent),transparent)}h2:nth-of-type(6n+1){--qc:#2563eb}h2:nth-of-type(6n+2){--qc:#ea580c}h2:nth-of-type(6n+3){--qc:#0d9488}h2:nth-of-type(6n+4){--qc:#7c3aed}h2:nth-of-type(6n+5){--qc:#db2777}h2:nth-of-type(6n+6){--qc:#4f46e5}.say{background:#16a34a1f;border-left:4px solid #16a34a;padding:.5rem .8rem;border-radius:8px}th{background:color-mix(in srgb,#7c3aed 18%,transparent)}@media (prefers-color-scheme:dark){:root:not([data-theme='light']) :not(pre)>code{color:#c4b5fd}}:root[data-theme='dark'] :not(pre)>code{color:#c4b5fd}</style>
+<h1>Inventory Management System LLD</h1>
+<p class="sub">Low Level Design · Factory · Strategy · Singleton · Interview notes · C++</p>
+
+<h2>1. Problem in simple words</h2>
+<p>A company has <b>many warehouses</b>. Each warehouse stores <b>products</b> (electronics, clothing, grocery...). Staff can <b>add stock</b>, <b>remove stock</b>, and <b>check how much is left</b>. When a product's quantity falls below its <b>threshold</b>, the system should <b>replenish</b> it using a chosen strategy (Just-In-Time or Bulk Order).</p>
+<p>The interview focus is the <b>design patterns</b>: Factory to create products, Strategy to replenish, and Singleton for the central manager.</p>
+
+<h2>2. Business flow</h2>
+<figure class="fig"><svg viewBox="0 0 760 260" role="img" aria-label="Inventory flow: create warehouse and product, add and remove stock, check threshold, pick strategy, replenish">
+<rect class="c" x="8" y="10" width="118" height="46" rx="8"/><text x="67" y="31" text-anchor="middle">Create</text><text class="s" x="67" y="46" text-anchor="middle">warehouse</text>
+<rect class="b" x="156" y="10" width="118" height="46" rx="8"/><text x="215" y="31" text-anchor="middle">Create product</text><text class="s" x="215" y="46" text-anchor="middle">via ProductFactory</text>
+<rect class="b" x="304" y="10" width="118" height="46" rx="8"/><text x="363" y="31" text-anchor="middle">Add stock</text><text class="s" x="363" y="46" text-anchor="middle">new SKU or + qty</text>
+<rect class="st" x="452" y="10" width="118" height="46" rx="8"/><text x="511" y="31" text-anchor="middle">Stock in</text><text class="s" x="511" y="46" text-anchor="middle">warehouse</text>
+<rect class="b" x="600" y="10" width="118" height="46" rx="8"/><text x="659" y="31" text-anchor="middle">Remove stock</text><text class="s" x="659" y="46" text-anchor="middle">sale / shipment</text>
+<path class="l" d="M126 33H156M274 33H304M422 33H452M570 33H600"/>
+<path class="l" d="M659 56V83H67V110"/>
+<rect class="k" x="8" y="110" width="118" height="46" rx="8"/><text x="67" y="131" text-anchor="middle">Check stock</text><text class="s" x="67" y="146" text-anchor="middle">qty &lt; threshold?</text>
+<rect class="b" x="156" y="110" width="118" height="46" rx="8"/><text x="215" y="131" text-anchor="middle">Pick strategy</text><text class="s" x="215" y="146" text-anchor="middle">JIT / Bulk Order</text>
+<rect class="st" x="304" y="110" width="118" height="46" rx="8"/><text x="363" y="131" text-anchor="middle">Replenish</text><text class="s" x="363" y="146" text-anchor="middle">order more stock</text>
+<path class="l" d="M126 133H156M274 133H304"/><text class="s" x="141" y="126" text-anchor="middle">yes</text>
+<rect class="b" x="8" y="200" width="118" height="46" rx="8"/><text x="67" y="221" text-anchor="middle">No action</text><text class="s" x="67" y="236" text-anchor="middle">enough stock</text>
+<path class="l" d="M67 156V200"/>
+</svg><figcaption>Remove stock fails (error, nothing changes) if the SKU is not found or the stock is not enough.</figcaption></figure>
+
+<h2>3. Functional requirements</h2>
+<ol>
+<li>Create products of different types (electronics, clothing, grocery) with SKU, name, price and threshold.</li>
+<li>Create and manage multiple warehouses.</li>
+<li>Add stock to a warehouse (new product, or increase an existing one).</li>
+<li>Remove stock, and reject it if the SKU is missing or stock is not enough.</li>
+<li>See the available quantity of a SKU in a warehouse.</li>
+<li>Find a product by SKU across all warehouses.</li>
+<li>See the full inventory of all warehouses.</li>
+<li>Detect low stock (quantity below threshold).</li>
+<li>Replenish low stock using a strategy chosen at runtime (Just-In-Time, Bulk Order).</li>
+<li>Switch the replenishment strategy at any time.</li>
+<li>Extension: transfer stock between warehouses and adjust stock (the enum has <code>TRANSFER</code> and <code>ADJUST</code> already).</li>
+</ol>
+
+<h2>4. Non-functional requirements</h2>
+<ul>
+<li><b>Extensible:</b> a new product type or a new replenishment strategy should not change existing code.</li>
+<li><b>Consistent:</b> stock never goes negative, and nothing is oversold.</li>
+<li><b>Concurrent:</b> many threads can add and remove stock at the same time.</li>
+<li><b>Single point of control:</b> one manager coordinates all warehouses.</li>
+<li><b>Maintainable:</b> product-specific details stay in product classes.</li>
+</ul>
+
+<h2>5. Entities (noun trick)</h2>
+<div class="tw"><table>
+<tr><th>Noun in requirement</th><th>Entity</th><th>Job</th></tr>
+<tr><td>product</td><td><b>Product</b> (base class)</td><td>sku, name, price, quantity, threshold, category</td></tr>
+<tr><td>electronics, clothing, grocery</td><td><b>ElectronicsProduct, ClothingProduct, GroceryProduct</b></td><td>Extra fields: brand and warranty, size and color, expiry and refrigerated</td></tr>
+<tr><td>create product by type</td><td><b>ProductFactory</b></td><td>Returns the right product subclass for a category</td></tr>
+<tr><td>warehouse</td><td><b>Warehouse</b></td><td>Holds products (SKU to Product), add and remove stock</td></tr>
+<tr><td>central system</td><td><b>InventoryManager</b> (Singleton)</td><td>Holds all warehouses, finds products, triggers replenishment</td></tr>
+<tr><td>replenish</td><td><b>ReplenishmentStrategy</b></td><td>Interface; <code>JustInTimeStrategy</code> and <code>BulkOrderStrategy</code> implement it</td></tr>
+<tr><td>category, operation</td><td><b>ProductCategory, InventoryOperation</b> (enums)</td><td>Fixed sets of values</td></tr>
+</table></div>
+<p><b>Relationship:</b> <code>InventoryManager → Warehouse → Product</code>, plus <code>InventoryManager → ReplenishmentStrategy</code>.</p>
+
+<h2>6. Flows (verb trick)</h2>
+<div class="tw"><table>
+<tr><th>Flow (verb)</th><th>Method</th></tr>
+<tr><td>Create product</td><td><code>ProductFactory::createProduct(category, ...)</code></td></tr>
+<tr><td>Add stock</td><td><code>Warehouse::addProduct(product, qty)</code></td></tr>
+<tr><td>Remove stock</td><td><code>Warehouse::removeProduct(sku, qty)</code></td></tr>
+<tr><td>Check available quantity</td><td><code>Warehouse::getAvailableQuantity(sku)</code></td></tr>
+<tr><td>Find product anywhere</td><td><code>InventoryManager::getProductBySku(sku)</code></td></tr>
+<tr><td>Check one product</td><td><code>InventoryManager::checkAndReplenish(sku)</code></td></tr>
+<tr><td>Check everything</td><td><code>InventoryManager::performInventoryCheck()</code></td></tr>
+<tr><td>Change strategy</td><td><code>InventoryManager::setReplenishmentStrategy(strategy)</code></td></tr>
+<tr><td>Transfer, adjust (not built yet)</td><td><code>InventoryOperation::TRANSFER / ADJUST</code></td></tr>
+</table></div>
+
+<h2>7. Core features: the design patterns</h2>
+<h3>Factory (ProductFactory)</h3>
+<p>The caller says which category it wants, and the factory returns the right subclass. The caller does not use <code>new</code> on concrete classes. <b>Weakness:</b> it uses a <code>switch</code>, so a new category means editing the factory (breaks Open/Closed).</p>
+<h3>Strategy (ReplenishmentStrategy)</h3>
+<p>The replenish algorithm sits behind an interface. The manager holds one strategy and can swap it at runtime (<code>setReplenishmentStrategy</code>). A new strategy is a new class, with no change to the manager.</p>
+<h3>Singleton (InventoryManager)</h3>
+<p>One central manager for the whole system. <b>Weakness:</b> it is not thread-safe as written, and it is harder to test (see section 10).</p>
+<h3>Polymorphism</h3>
+<p><code>displayInfo()</code> is virtual. Each product type adds its own details, and the warehouse just calls <code>p-&gt;displayInfo()</code>.</p>
+<h3>Where Observer would fit (not in the code)</h3>
+<p>Instead of polling with <code>performInventoryCheck()</code>, the warehouse could notify listeners when stock crosses the threshold. A good point to mention.</p>
+
+<h2>8. Full block diagram of the code</h2>
+<figure class="fig"><svg viewBox="0 0 760 490" role="img" aria-label="Block diagram of the inventory C++ code: manager, warehouse, factory, strategy, products, enums">
+<rect class="c" x="8" y="34" width="130" height="46" rx="8"/><text x="73" y="55" text-anchor="middle">main()</text><text class="s" x="73" y="70" text-anchor="middle">client</text>
+<rect class="k" x="230" y="14" width="300" height="84" rx="8"/><text x="380" y="36" text-anchor="middle">InventoryManager</text><text class="s" x="380" y="54" text-anchor="middle">Singleton · getInstance()</text><text class="s" x="380" y="70" text-anchor="middle">warehouses · productFactory · strategy</text><text class="s" x="380" y="86" text-anchor="middle">checkAndReplenish · performInventoryCheck</text>
+<path class="l" d="M138 57H230"/>
+<rect class="b" x="20" y="150" width="200" height="46" rx="8"/><text x="120" y="171" text-anchor="middle">Warehouse</text><text class="s" x="120" y="186" text-anchor="middle">map: sku to Product*</text>
+<rect class="b" x="280" y="150" width="190" height="46" rx="8"/><text x="375" y="171" text-anchor="middle">ProductFactory</text><text class="s" x="375" y="186" text-anchor="middle">Factory · createProduct()</text>
+<rect class="b" x="530" y="150" width="210" height="46" rx="8"/><text x="635" y="171" text-anchor="middle">ReplenishmentStrategy</text><text class="s" x="635" y="186" text-anchor="middle">Strategy · replenish() = 0</text>
+<path class="l" d="M300 98V124H120V150"/><path class="l" d="M375 98V150"/><path class="l" d="M460 98V124H635V150"/>
+<rect class="st" x="20" y="250" width="220" height="46" rx="8"/><text x="130" y="271" text-anchor="middle">Product (base class)</text><text class="s" x="130" y="286" text-anchor="middle">sku · name · price · quantity · threshold</text>
+<path class="l" d="M120 196V250"/><path class="l" d="M375 196V273H240"/><text class="s" x="383" y="238">creates by category</text>
+<rect class="st" x="470" y="250" width="135" height="46" rx="8"/><text x="537" y="277" text-anchor="middle">JustInTimeStrategy</text>
+<rect class="st" x="615" y="250" width="130" height="46" rx="8"/><text x="680" y="277" text-anchor="middle">BulkOrderStrategy</text>
+<path class="ld" d="M635 196V223H537V250"/><path class="ld" d="M635 196V223H680V250"/>
+<rect class="b" x="20" y="350" width="160" height="46" rx="8"/><text x="100" y="371" text-anchor="middle">ElectronicsProduct</text><text class="s" x="100" y="386" text-anchor="middle">brand · warranty</text>
+<rect class="b" x="195" y="350" width="160" height="46" rx="8"/><text x="275" y="371" text-anchor="middle">ClothingProduct</text><text class="s" x="275" y="386" text-anchor="middle">size · color</text>
+<rect class="b" x="370" y="350" width="160" height="46" rx="8"/><text x="450" y="371" text-anchor="middle">GroceryProduct</text><text class="s" x="450" y="386" text-anchor="middle">expiry · refrigerated</text>
+<path class="ld" d="M130 296V323H100V350"/><path class="ld" d="M130 296V323H275V350"/><path class="ld" d="M130 296V323H450V350"/>
+<rect class="b" x="8" y="430" width="742" height="48" rx="8"/><text x="379" y="451" text-anchor="middle">Enums</text><text class="s" x="379" y="467" text-anchor="middle">ProductCategory (ELECTRONICS, CLOTHING, GROCERY, FURNITURE, OTHER) · InventoryOperation (ADD, REMOVE, TRANSFER, ADJUST: not used yet)</text>
+</svg><figcaption>Amber = singleton manager · green = product and strategy classes · grey = other classes · dashed = inherits.</figcaption></figure>
+<h3>Add stock and low-stock check</h3>
+<figure class="fig"><svg viewBox="0 0 760 370" role="img" aria-label="Sequence: add product to warehouse, then inventory check and replenishment">
+<rect class="c" x="10" y="8" width="120" height="36" rx="8"/><text x="70" y="31" text-anchor="middle">Client</text>
+<rect class="k" x="165" y="8" width="120" height="36" rx="8"/><text x="225" y="31" text-anchor="middle">Manager</text>
+<rect class="b" x="320" y="8" width="120" height="36" rx="8"/><text x="380" y="31" text-anchor="middle">Warehouse</text>
+<rect class="st" x="475" y="8" width="120" height="36" rx="8"/><text x="535" y="31" text-anchor="middle">Product</text>
+<rect class="b" x="630" y="8" width="120" height="36" rx="8"/><text x="690" y="31" text-anchor="middle">Strategy</text>
+<path class="life" d="M70 44V355M225 44V355M380 44V355M535 44V355M690 44V355"/>
+<path class="l" d="M70 90H380"/><text class="s" x="300" y="82" text-anchor="middle">1 addProduct(product, qty)</text>
+<path class="l" d="M380 130H535"/><text class="s" x="458" y="122" text-anchor="middle">2 setQuantity(old + qty)</text>
+<path class="l" d="M70 170H225"/><text class="s" x="148" y="162" text-anchor="middle">3 performInventoryCheck()</text>
+<path class="l" d="M225 210H380"/><text class="s" x="302" y="202" text-anchor="middle">4 getAllProducts()</text>
+<path class="ld" d="M380 250H225"/><text class="s" x="302" y="242" text-anchor="middle">5 product list</text>
+<path class="l" d="M225 290H535"/><text class="s" x="380" y="282" text-anchor="middle">6 getQuantity / getThreshold</text>
+<path class="l" d="M225 330H690"/><text class="s" x="458" y="322" text-anchor="middle">7 replenish(product) if qty is below threshold</text>
+</svg></figure>
+
+<h2>9. Interview angle</h2>
+<p class="say"><b>Say this:</b> The system has a central InventoryManager (Singleton) that owns warehouses. A ProductFactory creates product subclasses by category. A Warehouse stores products by SKU and handles add and remove. When stock falls below the threshold, a ReplenishmentStrategy (Just-In-Time or Bulk Order) is applied, and it can be swapped at runtime.</p>
+
+<h2>10. What to improve in this code (cross questions)</h2>
+<p>Interviewers read the code and ask about these. Knowing them shows depth.</p>
+<div class="tw"><table>
+<tr><th>#</th><th>Issue in the code</th><th>Why it matters</th><th>Fix</th></tr>
+<tr><td>1</td><td><b>Quantity is inside Product</b></td><td>One product object cannot have different stock in two warehouses</td><td>Product holds catalog data only. Each Warehouse keeps <code>map&lt;sku, quantity&gt;</code></td></tr>
+<tr><td>2</td><td><b>Product is erased when quantity becomes 0</b></td><td>Its threshold is lost, and <code>checkAndReplenish</code> cannot find it, so an out-of-stock item is never replenished</td><td>Keep the entry with quantity 0</td></tr>
+<tr><td>3</td><td><b>Raw <code>new</code> and <code>delete</code></b></td><td>Leaks: strategies are never deleted, the passed product is leaked when the SKU exists, erased products are never freed</td><td><code>unique_ptr</code> or <code>shared_ptr</code></td></tr>
+<tr><td>4</td><td><b>Singleton is not thread-safe</b></td><td>Lazy <code>new</code> without a lock can create two instances. The comment says thread-safe, but it is not</td><td>Meyers singleton, or inject the manager (easier to test)</td></tr>
+<tr><td>5</td><td><b>No locking on stock updates</b></td><td>Two threads can oversell the same stock (race condition)</td><td>Mutex per warehouse (or per SKU)</td></tr>
+<tr><td>6</td><td><b>TRANSFER and ADJUST are unused</b></td><td>Transfer between warehouses must be atomic</td><td>Lock both warehouses in a fixed order (same idea as sorted seat locking in BookMyShow)</td></tr>
+<tr><td>7</td><td><b>Factory uses a switch</b></td><td>Breaks Open/Closed. FURNITURE and OTHER return nullptr, which can crash the caller</td><td>Registry: map of category to creator function</td></tr>
+<tr><td>8</td><td><b>Polling check</b></td><td><code>performInventoryCheck</code> must be called by someone</td><td>Observer: notify when stock crosses the threshold</td></tr>
+<tr><td>9</td><td><b>Strategy only prints</b></td><td>It does not decide how much to order</td><td>Return an order with a computed quantity</td></tr>
+<tr><td>10</td><td><b>Price is a <code>double</code></b></td><td>Rounding errors with money</td><td>Store integer minor units (paise or cents)</td></tr>
+</table></div>
+<h3>Fix for #1, #2 and #5</h3>
+<pre>class Product                     // catalog data only, no quantity
+{
+    string sku, name;
+    double price;
+    int threshold;
+    ProductCategory category;
+};
+
+class Warehouse
+{
+    map&lt;string, int&gt; stock;       // sku to quantity, for THIS warehouse
+    mutex mtx;
+public:
+    void addStock(const string&amp; sku, int qty)
+    {
+        lock_guard&lt;mutex&gt; lock(mtx);
+        stock[sku] += qty;
+    }
+    bool removeStock(const string&amp; sku, int qty)
+    {
+        lock_guard&lt;mutex&gt; lock(mtx);
+        auto it = stock.find(sku);
+        if (it == stock.end() || it-&gt;second &lt; qty) return false;
+        it-&gt;second -= qty;          // keep the entry even at 0
+        return true;
+    }
+};</pre>
+<h3>Fix for #4</h3>
+<pre>static InventoryManager&amp; getInstance()
+{
+    static InventoryManager instance;      // thread-safe since C++11
+    return instance;
+}</pre>
+
+<h2>11. Questions to clarify first</h2>
+<div class="q"><p>Is stock tracked per warehouse, or is there one global count?</p></div>
+<div class="q"><p>Is replenishment a real purchase order to a supplier, or just a trigger or event?</p></div>
+<div class="q"><p>Will many threads update stock at the same time?</p></div>
+<div class="q"><p>Do we need to reserve stock for orders before they ship?</p></div>
+<div class="q"><p>Do grocery items need batch and expiry handling (first-expiry-first-out)?</p></div>
+<div class="q"><p>Do we need alerts, or persistence to a database?</p></div>
+<p>Anything the interviewer does not mention can be called <b>out of scope</b>.</p>
+
+<div class="key"><h3 style="margin-top:0">Key Design Principle ⭐⭐⭐⭐⭐</h3><p><b>Whether the interviewer says "Design Inventory Management System" or "Design Warehouse Stock System", the LLD is the same: Product, Warehouse and Manager, with Factory (create), Strategy (replenish) and Singleton (manager).</b></p></div>
+</main>
+<script>(function(){function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}var re=/(\/\/.*)|\b(class|public|private|return|if|else|auto|const|void|int|bool|double|static|true|false)\b|\b([A-Z][A-Za-z0-9_]*)\b|\b(\d+)\b/g;document.querySelectorAll('pre').forEach(function(pre){pre.innerHTML=esc(pre.textContent).replace(re,function(m,c,k,t,n){var cl=c?'tc':k?'tk':t?'tt':'tn';return '<span class="'+cl+'">'+m+'</span>';});});})();</script>
+</body>
+</html>

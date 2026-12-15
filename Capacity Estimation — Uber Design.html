@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Capacity Estimation — Uber Design</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<h1>Capacity Estimation</h1>
+<p class="sub">Uber / ride-hailing · back-of-envelope numbers</p>
+<p class="lead"><b>24 hours = 86,400 seconds</b><br>Also, if a driver sends a location every 5 seconds, the calculation is below.</p>
+
+<h2>1. Ride requests/day</h2>
+<p>If we assume 1.5M DAU riders and each rider takes exactly one ride:</p>
+<pre>1.5M ride requests/day</pre>
+<p>Average requests/sec:</p>
+<pre>1,500,000 ÷ 86,400 ≈ 17.36</pre>
+<p>So: <b>~17 ride requests/sec average</b></p>
+<p>For system design, we should assume a peak multiplier, say 5×:</p>
+<pre>17.36 × 5 ≈ 87</pre>
+<p><b>~87 peak ride requests/sec</b></p>
+
+<h2>2. Driver location updates</h2>
+<p>Assume: 300K online drivers, one update every 5 seconds. Each driver sends:</p>
+<pre>1 ÷ 5 = 0.2 updates/sec</pre>
+<p>Therefore:</p>
+<pre>300,000 × 0.2 = 60,000</pre>
+<p>So: <b>60K location updates/sec</b>. This is the important number. 🔥</p>
+
+<h2>3. Data generated per second</h2>
+<p>Assume each location update = 20 bytes.</p>
+<pre>60,000 × 20 = 1,200,000 bytes/sec ≈ 1.2 MB/sec</pre>
+<p>So: <b>~1.2 MB/s raw location data</b></p>
+
+<h2>4. Data per day</h2>
+<pre>1.2 MB × 86,400 ≈ 103.7 GB/day</pre>
+<p>So: <b>~104 GB/day raw location data</b></p>
+<p>And that’s before replication, indexes, metadata, Kafka overhead, network protocol overhead, etc.</p>
+<figure class="fig"><svg viewBox="0 0 760 90" role="img" aria-label="Calculation chain: 300K online drivers times 0.2 per second gives 60K updates per second, times 20 bytes gives 1.2 MB per second, times 86,400 seconds gives about 104 GB per day">
+<rect class="c" x="8" y="22" width="106" height="46" rx="8"/><text x="61" y="42" text-anchor="middle">300K online</text><text x="61" y="58" text-anchor="middle">drivers</text>
+<rect class="b" x="222" y="22" width="106" height="46" rx="8"/><text x="275" y="42" text-anchor="middle">60K</text><text x="275" y="58" text-anchor="middle">updates/sec</text>
+<rect class="b" x="436" y="22" width="106" height="46" rx="8"/><text x="489" y="42" text-anchor="middle">1.2 MB/s</text><text x="489" y="58" text-anchor="middle">raw data</text>
+<rect class="st" x="650" y="22" width="106" height="46" rx="8"/><text x="703" y="42" text-anchor="middle">~104 GB</text><text x="703" y="58" text-anchor="middle">per day</text>
+<path class="l" d="M114 45H222"/><text class="s" x="168" y="37" text-anchor="middle">× 0.2 / sec</text>
+<path class="l" d="M328 45H436"/><text class="s" x="382" y="37" text-anchor="middle">× 20 bytes</text>
+<path class="l" d="M542 45H650"/><text class="s" x="596" y="37" text-anchor="middle">× 86,400 s</text>
+</svg><figcaption>Whole estimate in one line: drivers → updates → bytes/sec → bytes/day.</figcaption></figure>
+
+<h2>But there’s one important correction 🚨</h2>
+<p>You said: <i>“300K drivers available each day.”</i></p>
+<p>For location traffic, we should use 300K <b>simultaneously online</b> drivers, not “daily active drivers.” That’s because:</p>
+<figure class="fig"><svg viewBox="0 0 760 90" role="img" aria-label="750K daily active drivers, only some online simultaneously, peak 300K online, update every 5 seconds, 60,000 updates per second">
+<rect class="b" x="8" y="22" width="118" height="46" rx="8"/><text x="67" y="42" text-anchor="middle">750K Daily</text><text x="67" y="58" text-anchor="middle">Active Drivers</text>
+<rect class="b" x="156" y="22" width="118" height="46" rx="8"/><text x="215" y="42" text-anchor="middle">Only some are</text><text x="215" y="58" text-anchor="middle">online at once</text>
+<rect class="c" x="304" y="22" width="118" height="46" rx="8"/><text x="363" y="42" text-anchor="middle">Peak = 300K</text><text x="363" y="58" text-anchor="middle">online</text>
+<rect class="b" x="452" y="22" width="118" height="46" rx="8"/><text x="511" y="42" text-anchor="middle">Update every</text><text x="511" y="58" text-anchor="middle">5 sec</text>
+<rect class="st" x="600" y="22" width="118" height="46" rx="8"/><text x="659" y="42" text-anchor="middle">60,000</text><text x="659" y="58" text-anchor="middle">updates/sec</text>
+<path class="l" d="M126 45H156"/><path class="l" d="M274 45H304"/><path class="l" d="M422 45H452"/><path class="l" d="M570 45H600"/>
+</svg><figcaption>This gives us a much better capacity-estimation model.</figcaption></figure>
+
+<h2>Our current numbers</h2>
+<div class="tw"><table>
+<tr><th>Metric</th><th>Estimate</th></tr>
+<tr><td>DAU Riders</td><td>1.5M</td></tr>
+<tr><td>Ride requests/day</td><td>1.5M</td></tr>
+<tr><td>Avg ride requests/sec</td><td>~17</td></tr>
+<tr><td>Peak ride requests/sec</td><td>~87</td></tr>
+<tr><td>Peak online drivers</td><td>300K</td></tr>
+<tr><td>Location frequency</td><td>5 sec</td></tr>
+<tr><td>Location updates/sec</td><td><b>60K</b></td></tr>
+<tr><td>Location data/update</td><td>20 B</td></tr>
+<tr><td>Raw location data/sec</td><td>1.2 MB/s</td></tr>
+<tr><td>Raw location data/day</td><td>~104 GB/day</td></tr>
+</table></div>
+
+<h2>The Uber design insight</h2>
+<p>And this reveals a very important Uber design insight: ride-request traffic is relatively small (~100 RPS peak), but location-update traffic can be tens of thousands of events/sec. That’s going to strongly influence how we design the Location Service.</p>
+<figure class="fig"><svg viewBox="0 0 760 130" role="img" aria-label="Bar comparison: about 87 ride requests per second at peak versus 60,000 location updates per second">
+<text x="8" y="18">Ride requests (peak): ~87 / sec</text>
+<rect class="b" x="8" y="26" width="4" height="26" rx="2"/>
+<text x="8" y="82">Location updates: 60,000 / sec</text>
+<rect class="c" x="8" y="90" width="744" height="26" rx="4"/>
+</svg><figcaption>Bars to scale (top bar drawn at minimum visible width). Location traffic is roughly 690× larger.</figcaption></figure>
+
+<div class="key"><h3 style="margin-top:0">One thing I’d challenge you on next ⭐⭐⭐⭐⭐</h3><p><b>Do we really need to permanently store every location update?</b> That’s an excellent architectural question for this system.</p></div>
+</main>
+</body>
+</html>

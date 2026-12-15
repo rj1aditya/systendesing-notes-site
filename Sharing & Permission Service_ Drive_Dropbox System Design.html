@@ -1,0 +1,120 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Sharing &amp; Permission Service: Drive/Dropbox System Design</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f6;--sf:#fff;--ink:#14263b;--mu:#5a6b7f;--ac:#0e7c86;--am:#d98a14;--ln:#cdd6e0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a28;--sf:#172538;--ink:#e6edf5;--mu:#9bacc0;--ac:#3cc0cb;--am:#f0b04a;--ln:#2a3b52}}
+:root[data-theme="dark"]{--bg:#0f1a28;--sf:#172538;--ink:#e6edf5;--mu:#9bacc0;--ac:#3cc0cb;--am:#f0b04a;--ln:#2a3b52}
+html{scroll-padding-top:env(safe-area-inset-top,0px);scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 'Bricolage Grotesque',system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:0 18px 60px}
+h1{font-size:clamp(34px,7vw,60px);line-height:1.05;margin:0;font-weight:800}
+h2{font-size:26px;margin:0 0 10px}h3{margin:0}h4{margin:0 0 4px;font-size:15px;color:var(--ac)}
+.hero{padding:44px 0 20px;display:grid;gap:22px;grid-template-columns:1fr auto;align-items:center}
+@media(max-width:640px){.hero{grid-template-columns:1fr}}
+.hero p{color:var(--mu);max-width:46ch}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+nav a{padding:6px 14px;border:1.5px solid var(--ln);border-radius:20px;color:var(--ink);text-decoration:none;font-size:14px;background:var(--sf)}
+nav a:hover{border-color:var(--ac)}
+.tree{font:14px/1 ui-monospace,monospace;display:grid;gap:8px;min-width:230px}
+.tree div{padding:8px 10px;border:1.5px solid var(--ln);border-radius:8px;background:var(--sf);animation:lit 8s infinite;opacity:.9}
+.tree div:nth-child(2){margin-left:18px;animation-delay:1.2s}.tree div:nth-child(3){margin-left:36px;animation-delay:2.4s}.tree div:nth-child(4){margin-left:54px;animation-delay:3.6s}.tree div:nth-child(5){margin-left:54px;animation-delay:4.8s;color:var(--am)}
+@keyframes lit{0%,8%{border-color:var(--ln);transform:none}12%,30%{border-color:var(--ac);transform:translateX(8px)}40%,100%{border-color:var(--ln);transform:none}}
+.part{margin:48px 0 8px;padding-top:12px;border-top:3px solid var(--ac)}
+.part span{color:var(--mu);font-size:14px}
+section{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:20px 22px;margin:16px 0}
+ul{padding-left:20px;margin:8px 0}li{margin:5px 0}
+code,pre{font:13.5px ui-monospace,monospace;background:color-mix(in srgb,var(--ac) 11%,transparent);padding:1px 5px;border-radius:4px}
+pre{padding:10px 12px;overflow-x:auto;line-height:1.4}
+.tb{overflow-x:auto}table{border-collapse:collapse;margin:8px 0;font-size:14px}td,th{border:1px solid var(--ln);padding:5px 10px;text-align:left}th{background:color-mix(in srgb,var(--ac) 12%,transparent)}
+.mind{border-left:4px solid var(--am);padding:6px 14px;margin:12px 0;background:color-mix(in srgb,var(--am) 10%,transparent);border-radius:0 8px 8px 0}
+.take{border-left:4px solid var(--ac);padding:4px 14px;margin-top:12px}
+.flow{border:1.5px dashed var(--ln);border-radius:10px;padding:12px 14px;margin:14px 0}
+.track{position:relative;display:flex;flex-wrap:wrap;gap:12px 4px;align-items:center;padding:24px 2px 6px}
+.node{padding:7px 12px;border:1.5px solid var(--ln);border-radius:8px;background:var(--sf);font-size:14px;transition:all .35s}
+.node.done{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 14%,var(--sf))}
+.node.cur{border-color:var(--am);transform:scale(1.08);box-shadow:0 0 0 4px color-mix(in srgb,var(--am) 28%,transparent)}
+.ar{color:var(--mu);font-style:normal}
+.pk{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--am);left:0;top:0;opacity:0;transition:left .55s cubic-bezier(.6,0,.2,1),top .55s cubic-bezier(.6,0,.2,1),opacity .3s;pointer-events:none}
+.cap{min-height:3.3em;margin:6px 0;font-size:15px}
+.ctl{display:flex;gap:8px;align-items:center}.ct{color:var(--mu);font-size:13px;margin-left:auto}
+button{font:inherit;font-size:14px;padding:6px 16px;border-radius:8px;border:1.5px solid var(--ac);background:var(--ac);color:#fff;cursor:pointer}
+button.g{background:none;color:var(--ac)}button:disabled{opacity:.35;cursor:default}
+button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--am);outline-offset:2px}
+details{border:1px solid var(--ln);border-radius:8px;margin:8px 0;padding:8px 14px;background:var(--sf)}
+summary{cursor:pointer;font-weight:600}details[open] summary{color:var(--ac)}
+details p{margin:8px 0 2px;animation:op .35s}@keyframes op{from{opacity:0;transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>.b{fill:var(--sf);stroke:var(--ac);stroke-width:1.5}.t{fill:var(--ink);font:14px 'Bricolage Grotesque',sans-serif;text-anchor:middle}.l{stroke:var(--mu);stroke-width:1.5;fill:none}.dot{fill:var(--am)}.hint{font-size:13px;color:var(--mu)}</style>
+<div class="hero"><div><h1>Sharing &amp; Permission Service</h1><p>Google Drive / Dropbox system design notes. Step through every flow with Back and Next (no autoplay), try the inheritance explorer, and test yourself with the hidden interview questions.</p>
+<details><summary>Table of contents</summary><nav id="toc"></nav></details></div>
+<div class="tree"><div>Project (Bob = Viewer)</div><div>Images/</div><div>Logo.png: ALLOW (inherited)</div><div>Salary.xlsx (Owner only)</div><div>DENY (explicit override)</div></div></div>
+<div id="app"></div></main>
+<script>
+const F={
+who:['Authentication vs authorization',[['Authentication','Who are you? (not this service)'],['Authorization','What are you allowed to do? This is the Sharing Service']]],
+bad:['Why not an ACL on every file?',[['Share Project/ with Bob','Project has Design.pdf, API.docx, Images/Logo.png, Images/Banner.png'],['Bad: ACL per file','Project, Design.pdf, API.docx, Logo.png, Banner.png all get Bob. With 1 million files: 1 million database inserts'],['Viewer becomes Editor','Again 1 million updates. Clearly not scalable'],['Better: ACL on folder only','Project: Bob = Viewer. Children inherit. Less storage, fewer writes, less complexity']]],
+inh:['Permission inheritance: Bob opens Logo.png',[['Logo.png','No ACL here'],['Parent Folder','Walk up the hierarchy'],['Project','Bob = Viewer'],['ALLOW','Inherited permission applies']]],
+ovr:['Permission override: Bob opens Salary.xlsx',[['Salary.xlsx','Project grants Bob = Viewer, but owner wants this file Owner Only'],['Has ACL?','YES, an explicit ACL exists'],['Owner Only','Parent permission is ignored'],['DENY','Explicit permissions always override inherited ones']]],
+chk:['Permission check flow: Bob clicks Download on Design.pdf',[['Client','Clicks Download'],['Download Service','Does not decide permissions itself, it delegates'],['Sharing Service','Owns all authorization decisions'],['Check ACL','Look up the permission'],['Allowed?','YES: continue download. NO: 403 Forbidden']]],
+shr:['End-to-end: Alice shares Project/ with Bob (Viewer)',[['Alice','Shares Project/ with Bob as Viewer'],['Sharing Service','Receives the request'],['Create ACL Entry','Node = Project, Bob, Viewer'],['Store in Database','ACL table'],['Success','Share complete']]],
+dl:['End-to-end: Bob downloads',[['Bob','Requests download'],['Download Service','Asks Sharing Service'],['Sharing Service','Permission check'],['ALLOW','Bob is authorized'],['Generate Pre-signed URL','Done by the download path'],['Object Storage','File downloaded directly from here. Sharing Service only decides authorization']]],
+rv:['Revoking access',[['Alice','Removes Bob (yesterday Bob = Viewer)'],['Sharing Service','Receives revoke'],['Delete ACL Entry','Success'],['Bob tries Download','Permission check runs'],['No ACL found','DENY: access removed immediately']]],
+pc:['Caching permission checks',[['Permission check','Happens on almost every request: download, upload, rename, delete, move'],['Redis','Node ID + User ID gives Permission. Avoids repeated database queries'],['Permission changes','Share, revoke or role change'],['Invalidate cache entry','The corresponding entry is removed']]]};
+const AT='<div class="tb"><table><tr><th>Node</th><th>User</th><th>Permission</th></tr><tr><td>Project</td><td>Bob</td><td>Viewer</td></tr><tr><td>Project</td><td>Charlie</td><td>Editor</td></tr></table></div>';
+const SC='<div class="tb"><table><tr><th>Column</th><th>Description</th></tr><tr><td>acl_id</td><td>Unique ACL entry</td></tr><tr><td>node_id</td><td>File or Folder ID</td></tr><tr><td>principal_type</td><td>USER / GROUP / PUBLIC</td></tr><tr><td>principal_id</td><td>User ID or Group ID</td></tr><tr><td>permission</td><td>Viewer / Editor / Owner</td></tr><tr><td>created_at</td><td>Timestamp</td></tr></table></div>';
+const PT='<div class="tb"><table><tr><th>Permission</th><th>Capabilities</th></tr><tr><td>Viewer</td><td>Read and Download</td></tr><tr><td>Commenter</td><td>Read + Comment</td></tr><tr><td>Editor</td><td>Upload, Rename, Delete, Modify</td></tr><tr><td>Owner</td><td>Full Control including sharing</td></tr></table></div>';
+const AR='<svg viewBox="0 0 640 200" width="100%" role="img" aria-label="Architecture"><path class="l" d="M110 100H190M330 70L400 40M330 130L400 160M500 40V160"/><rect class="b" x="20" y="80" width="90" height="40" rx="8"/><text class="t" x="65" y="105">Client</text><rect class="b" x="190" y="75" width="140" height="50" rx="8"/><text class="t" x="260" y="105">Sharing Service</text><rect class="b" x="400" y="20" width="160" height="40" rx="8"/><text class="t" x="480" y="45">Metadata Service</text><rect class="b" x="400" y="140" width="160" height="40" rx="8"/><text class="t" x="480" y="165">ACL Database</text><text class="t" x="580" y="105" style="font-size:12px">Download / Upload</text><circle class="dot" r="6"><animateMotion dur="4s" repeatCount="indefinite" path="M110 100H190 M330 70L400 40"/></circle></svg><p class="hint">Metadata Service provides owner, node ID and folder hierarchy. Sharing Service provides permission validation and ACL management. Download Service asks: Can Bob download file.pdf? Answer: ALLOW or DENY.</p>';
+const P=[{id:'p1',t:'Module',h:'Sharing & Permission Service',goal:'Interview-ready depth for SDE-2 / Senior Software Engineer. Advanced Staff-level authorization systems are intentionally out of scope.',
+S:[
+{h:'1. Introduction',f:['who'],b:['The biggest difference between simple cloud storage and Google Drive is <b>collaboration</b>. Without sharing, Drive would simply be an online hard disk.','The Sharing Service lets users share files, share folders, collaborate with others and control who can access their data.','It is responsible for <b>authorization</b>, not authentication. Authentication: <i>Who are you?</i> Authorization: <i>What are you allowed to do?</i>']},
+{h:'2. Why a separate Sharing Service?',b:['Alice uploads <code>Project/Design.pdf</code>. Initially only Alice can access it. Later Alice wants Bob to view it, or Charlie to edit it.','Without a Sharing Service, every view, download, rename or upload would need custom permission logic scattered across multiple services. Instead we <b>centralize all permission decisions in one place</b>.']},
+{h:'3. Responsibilities',b:['<b>Sharing:</b> share files, share folders.','<b>Permission management:</b> assign levels, e.g. Alice = Owner, Bob = Viewer, Charlie = Editor.','<b>Permission validation:</b> on download, upload, rename, delete, move, verify the operation is allowed.','<b>Public links:</b> "Anyone with Link" or "Restricted Users Only".','<b>Revoke access:</b> owner removes access; the permission should immediately become invalid.']},
+{h:'4. Functional requirements',b:['<b>File sharing:</b> Resume.pdf, Share.','<b>Folder sharing:</b> Projects/, Share. The entire hierarchy becomes accessible.','<b>Permission levels:</b> different users can have different privileges.','<b>Public links:</b> generate a shareable URL.','<b>Revoke access:</b> owner can remove users at any time.','<b>Permission validation:</b> every operation verifies access before execution.']},
+{h:'5. High-level architecture',raw:AR,b:[]},
+{h:'6. Access Control List (ACL)',b:['The core concept behind sharing. An ACL stores <b>who</b> can access and <b>what</b> they can do. Think of it as the permission table for every shared resource.'],raw:AT},
+{h:'7. Folder sharing vs file sharing',f:['bad'],b:['Example: <code>Project/</code> contains Design.pdf, API.docx and Images/ (Logo.png, Banner.png). Owner shares Project with Bob (Viewer). Should we create ACL entries for every file?','Bad: with 1 million files, sharing means 1 million inserts and changing Viewer to Editor means 1 million updates.','<b>Better:</b> store the ACL only on the folder (Project, Bob = Viewer). Child files inherit it. Reduces storage, database writes and complexity.']},
+{h:'8. Permission inheritance',f:['inh'],b:['Instead of storing ACLs on every file, permissions flow from parent folders. Bob opens Logo.png: no ACL, so go to the parent, reach Project, Bob = Viewer, so ALLOW.','<b>Benefits:</b> very few ACL entries, easy folder sharing, easy permission updates.']},
+{h:'9. Permission override',f:['ovr'],b:['Inheritance should not always apply. Project gives Bob = Viewer, but the owner wants Salary.xlsx Owner Only. Bob requests it: Has ACL? YES, Owner Only, so DENY. The parent permission is ignored.','<b>Rule:</b> explicit permissions always override inherited permissions. This gives flexibility while keeping inheritance efficient.']},
+{h:'10. Permission check flow',f:['chk'],b:['Bob clicks Download on Design.pdf: Client, Download Service, Sharing Service, Check ACL, Allowed? YES continues the download; NO returns <b>403 Forbidden</b>.','The Download Service never decides permissions itself. It delegates to the Sharing Service.']},
+{h:'11. Public sharing',b:['Some files are shared using a link: "Anyone with Link" gives Viewer. Any user with the URL can access the file.','Useful for documents, images and reports.','It should <b>never override stricter explicit permissions</b>.']},
+{h:'12. Database schema (ACL table)',raw:SC,b:['<b>Why principal_type?</b> The same table supports individual users, groups and public links without separate tables.']},
+{h:'13. Permission types',raw:PT,b:['These permissions are evaluated before every sensitive operation.']},
+{h:'14. End-to-end sharing flow',f:['shr','dl'],b:[]},
+{h:'15. Revoking access',f:['rv'],b:[]},
+{h:'16. Performance considerations',f:['pc'],b:['Permission checks happen on almost every request (download, upload, rename, delete, move). Repeated database lookups become expensive.','<b>Optimization:</b> cache frequently used permission information, e.g. Redis keyed by Node ID + User ID giving the Permission. When permissions change, invalidate the corresponding cache entry.','Covered at a high level; advanced authorization caching strategies were intentionally not explored.']},
+{h:'Status and what comes next',b:['This topic is complete to an interview-ready depth.','Next: <b>Synchronization Service</b>, arguably the most technically interesting part of Drive, keeping multiple devices consistent in near real time. It brings together polling vs WebSockets, change logs, conflict resolution and event-driven architecture.']}],
+tk:['The Sharing Service centralizes all authorization logic.','Authentication and authorization are separate concerns.','ACLs define who can access what.','Folder sharing uses permission inheritance to avoid millions of duplicate ACL entries.','Explicit permissions on a file override inherited folder permissions.','Every sensitive operation (download, upload, rename, delete, move) validates permissions through the Sharing Service.','Public links give controlled access without explicit user entries.','Caching permission information improves performance for frequent checks.'],
+mind:'<b>Interview summary (SDE-2 / Senior):</b><ol><li>Separate authorization from business services with a dedicated Sharing Service.</li><li>Use ACLs to model permissions.</li><li>Implement permission inheritance so folder sharing scales.</li><li>Allow explicit overrides on child files.</li><li>Validate permissions before every sensitive operation.</li><li>Cache frequently accessed permissions to reduce database load.</li></ol>',
+Q:[['Why do we need a Sharing Service?','It centralizes all permission decisions instead of scattering custom logic across services. Without sharing, Drive is only an online hard disk.'],['What is an ACL?','Access Control List: it stores who can access a node and what they can do (node, user, permission).'],['Why not store ACLs on every file?','Sharing a 1-million-file folder would mean 1 million inserts, and changing Viewer to Editor 1 million updates. Not scalable.'],['What is permission inheritance?','Files without an ACL take the permission of the nearest parent folder that has one, so only the folder stores the ACL.'],['What happens if a child file has its own ACL?','The explicit ACL overrides the inherited one and the parent permission is ignored (e.g. Salary.xlsx = Owner Only, so Bob is denied).'],['How does the Download Service verify permissions?','It never decides itself. It asks the Sharing Service, which checks the ACL and returns ALLOW, or the request gets 403 Forbidden.'],['How would you revoke access?','Delete the user\'s ACL entry. The next permission check finds no ACL and returns DENY, so access ends immediately (and invalidate any cached permission).'],['How would you optimize frequent permission checks?','Cache permissions (e.g. Redis, Node ID + User ID gives Permission) and invalidate the entry whenever permissions change.']]}];
+const L=a=>'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
+function flow(k){const[t,s]=F[k],e=document.createElement('div');e.className='flow';
+e.innerHTML='<h4>'+t+' (step through)</h4><div class="track">'+s.map(x=>'<div class="node">'+x[0]+'</div>').join('<i class="ar">&rsaquo;</i>')+'<b class="pk"></b></div><p class="cap"></p><div class="ctl"><button class="g pv">Back</button><button class="nx">Next</button><button class="g rs">Reset</button><span class="ct"></span></div>';
+let i=-1;const N=[...e.querySelectorAll('.node')],pk=e.querySelector('.pk'),cap=e.querySelector('.cap');
+function u(){N.forEach((n,j)=>{n.classList.toggle('done',j<i);n.classList.toggle('cur',j==i)});
+cap.textContent=i<0?'Press Next to start.':s[i][1]||s[i][0];e.querySelector('.ct').textContent=(i+1)+' / '+s.length;
+e.querySelector('.pv').disabled=i<0;e.querySelector('.nx').disabled=i>=s.length-1;
+if(i>=0){const n=N[i];pk.style.opacity=1;pk.style.left=n.offsetLeft+n.offsetWidth/2-7+'px';pk.style.top=n.offsetTop-16+'px'}else pk.style.opacity=0}
+e.querySelector('.nx').onclick=()=>{i++;u()};e.querySelector('.pv').onclick=()=>{i--;u()};e.querySelector('.rs').onclick=()=>{i=-1;u()};
+addEventListener('resize',u);u();return e}
+const app=document.getElementById('app');
+P.forEach(p=>{const d=document.createElement('div');d.id=p.id;
+d.innerHTML='<div class="part"><span>'+p.t+'</span><h2>'+p.h+'</h2><p>Goal: '+p.goal+'</p></div>';
+p.S.forEach(s=>{const c=document.createElement('section');
+c.innerHTML='<h3>'+s.h+'</h3>'+(s.intro?'<p>'+s.intro+'</p>':'')+L(s.b)+(s.raw||'')+(s.mind?'<div class="mind">'+s.mind+'</div>':'');
+(s.f||[]).forEach(k=>c.appendChild(flow(k)));d.appendChild(c)});
+const t=document.createElement('section');t.innerHTML='<h3>Key takeaways</h3><div class="take">'+L(p.tk)+'</div>'+(p.mind?'<div class="mind">'+p.mind+'</div>':'');d.appendChild(t);
+const q=document.createElement('section');q.innerHTML='<h3>Challenge yourself: interview questions</h3><p>Answer aloud first, then reveal.</p>'+p.Q.map((x,i)=>'<details><summary>Q'+(i+1)+'. '+x[0]+'</summary><p>'+x[1]+'</p></details>').join('');d.appendChild(q);
+app.appendChild(d)});
+const secs=[...document.querySelectorAll('section')];
+secs.forEach((s,i)=>{s.id='s'+i;const a=document.createElement('a');a.href='#s'+i;a.textContent=i==secs.length-1?'Interview questions':s.querySelector('h3').textContent;document.getElementById('toc').appendChild(a)});
+const X={'Project':[null,'Bob = Viewer'],'Design.pdf':['Project'],'Images/':['Project'],'Logo.png':['Images/'],'Salary.xlsx':['Project']};
+const xs=secs.find(s=>s.querySelector('h3').textContent.startsWith('9.')),w=document.createElement('div');w.className='flow';
+w.innerHTML='<h4>Try it: Bob opens a file (Project: Bob = Viewer)</h4><label><input type="checkbox" id="ov"> Owner sets Salary.xlsx to Owner Only</label><div class="track" id="xt">'+Object.keys(X).map(k=>'<div class="node" tabindex="0" role="button" style="cursor:pointer">'+k+'</div>').join('')+'</div><p class="cap" id="xc">Click a file to walk up the hierarchy.</p>';
+xs.appendChild(w);const xn=[...w.querySelectorAll('.node')],xc=w.querySelector('#xc');
+function run(n){xn.forEach(e=>{e.className='node';e.style.transitionDelay='0s'});let c=n,ch=[],r='';
+while(c){ch.push(c);const a=(c=='Salary.xlsx'&&w.querySelector('#ov').checked)?'Owner Only':X[c][1];
+if(a){r=c+' has ACL: '+a+(a=='Owner Only'?' → DENY. Parent permission ignored.':' → ALLOW'+(c!=n?' (inherited)':'')+'.');break}c=X[c][0]}
+ch.forEach((k,i)=>{const e=xn.find(z=>z.textContent==k);e.style.transitionDelay=i*.3+'s';e.classList.add(i==ch.length-1?'cur':'done')});xc.textContent=(r||'No ACL found anywhere → DENY.')}
+xn.forEach(e=>{e.onclick=()=>run(e.textContent);e.onkeydown=k=>{if(k.key=='Enter'||k.key==' '){k.preventDefault();run(e.textContent)}}});
+</script></body></html>

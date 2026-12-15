@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where does a file go? Drive HLD, Module 3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#EEF1EC;--card:#FBFCFA;--ink:#14232B;--mut:#5C6B70;--line:#C5CFC8;--ctl:#2B4BFF;--ctlt:#E3E8FF;--dat:#D9830F;--datt:#FCEBD0;--font:'Instrument Sans',system-ui,sans-serif;--disp:'Bricolage Grotesque','Instrument Sans',system-ui,sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#0F1A20;--card:#17262E;--ink:#E8EEEA;--mut:#93A4A8;--line:#2F434C;--ctl:#7C93FF;--ctlt:#212C5C;--dat:#F2A93B;--datt:#4A3412}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 var(--font)}
+main{max-width:1080px;margin:0 auto;padding:0 24px 96px}
+h1,h2,h3{font-family:var(--disp);line-height:1.1;margin:0}
+h1{font-size:clamp(40px,7vw,84px);font-weight:800;letter-spacing:-.03em;max-width:12em;padding-top:64px}
+h2{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.02em;margin:88px 0 8px}
+.lead{max-width:36em;color:var(--mut);font-size:19px;margin:20px 0 0}
+.lead b{color:var(--ink);font-weight:600}
+.sub{max-width:38em;color:var(--mut);margin:0 0 28px}
+.freeze{margin-top:28px;border-left:4px solid var(--ctl);padding:4px 0 4px 16px;max-width:36em}
+.stage{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-top:40px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tabs button{font:600 15px var(--font);color:var(--ink);background:transparent;border:1.5px solid var(--line);border-radius:999px;padding:8px 18px;cursor:pointer;transition:background .2s,border-color .2s}
+.tabs button:hover{border-color:var(--ctl)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,.node:focus-visible{outline:3px solid var(--ctl);outline-offset:3px}
+svg{width:100%;height:auto;display:block}
+.edge{fill:none;stroke:var(--line);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s}
+.edge.opt{stroke-dasharray:6 6}
+.edge.on.ctl{stroke:var(--ctl)}.edge.on.data{stroke:var(--dat)}.edge.on.route{stroke:var(--mut)}
+.node rect{fill:var(--card);stroke:var(--line);stroke-width:2;transition:fill .3s,stroke .3s}
+.node{cursor:pointer}
+.node.ctl rect{stroke:var(--ctl)}.node.data rect{stroke:var(--dat)}
+.node.hot.ctl rect{fill:var(--ctlt);stroke-width:3.5}.node.hot.data rect{fill:var(--datt);stroke-width:3.5}.node.hot.route rect{fill:var(--line);stroke:var(--mut)}
+.node.sel rect{stroke-width:4}
+.node text{fill:var(--ink);font:600 13.5px var(--font);text-anchor:middle;pointer-events:none}
+.pkt.ctl{fill:var(--ctl)}.pkt.data{fill:var(--dat)}.pkt.route{fill:var(--mut)}
+.cap{min-height:3.4em;margin:8px 4px 0;font-size:18px;font-weight:500}
+.key{display:flex;gap:20px;flex-wrap:wrap;color:var(--mut);font-size:14px;margin:4px 4px 0}
+.key i{display:inline-block;width:22px;height:4px;border-radius:2px;vertical-align:middle;margin-right:8px}
+.panel{margin-top:16px;border-top:1px solid var(--line);padding:20px 4px 4px;display:grid;grid-template-columns:1fr 1fr;gap:8px 40px}
+.panel h3{font-size:26px}.panel p{margin:6px 0;color:var(--mut)}
+.panel ul,.card ul{margin:0;padding-left:20px}
+.panel .no{grid-column:1/-1;color:var(--mut)}
+.tag{display:inline-block;font-size:13px;font-weight:600;border-radius:6px;padding:2px 10px;margin-left:8px;vertical-align:middle}
+.tag.ctl{background:var(--ctlt);color:var(--ctl)}.tag.data{background:var(--datt);color:var(--dat)}.tag.route{background:var(--line);color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card h3{font-size:21px;margin-bottom:8px}
+.card p{margin:0 0 8px;color:var(--mut)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.split .card{border-top:6px solid var(--ctl)}.split .card.d{border-top-color:var(--dat)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+td,th{text-align:left;padding:12px 18px;border-bottom:1px solid var(--line)}
+th{font-family:var(--disp);font-weight:600}tr:last-child td{border-bottom:0}
+.bars{margin-top:20px;display:grid;gap:12px}
+.bar{display:grid;grid-template-columns:110px 1fr;align-items:center;gap:16px}
+.bar div{height:34px;border-radius:8px;display:flex;align-items:center;padding-left:12px;font-weight:600;color:#fff;width:var(--w);transform-origin:left;animation:grow 1.2s cubic-bezier(.2,.8,.2,1) both;animation-play-state:paused}
+.bars.go .bar div{animation-play-state:running}
+@keyframes grow{from{transform:scaleX(0)}}
+.chips{display:flex;flex-wrap:wrap;gap:10px}
+.chips span{border:1.5px dashed var(--mut);border-radius:999px;padding:6px 16px;text-decoration:line-through;color:var(--mut)}
+ol.tips{padding:0;list-style:none;display:grid;gap:12px;counter-reset:t}
+ol.tips li{counter-increment:t;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px 16px 64px;position:relative}
+ol.tips li:before{content:counter(t);position:absolute;left:18px;top:12px;font:800 30px var(--disp);color:var(--ctl)}
+.next{background:var(--ink);color:var(--bg);border-radius:20px;padding:36px;margin-top:88px}
+.next h2{margin:0 0 12px}.next ul{columns:2;margin:16px 0;padding-left:20px}
+.next p{max-width:38em;margin:0}
+.done{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}.done span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 16px;font-weight:600}
+@media(max-width:720px){.panel,.split,.next ul{grid-template-columns:1fr;columns:1}.bar{grid-template-columns:80px 1fr}}
+@media(prefers-reduced-motion:reduce){.bar div{animation:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main>
+<h1>Where does a file go when you press upload?</h1>
+<p class="lead">Module 3 of the Google Drive and Dropbox system design series. <b>Twelve components</b>, one rule: every box must answer why it exists.</p>
+<p class="freeze"><b>The HLD is frozen.</b> From the next session we stop adding boxes and go deep on each one, the way senior engineers do.</p>
+
+<section class="stage" aria-label="Interactive architecture diagram">
+<div class="tabs" id="tabs">
+<button data-s="up" aria-pressed="true">Upload a file</button>
+<button data-s="down" aria-pressed="false">Download a file</button>
+<button data-s="sync" aria-pressed="false">Sync devices</button>
+<button data-s="search" aria-pressed="false">Search</button>
+</div>
+<svg id="svg" viewBox="0 0 1000 480" role="img" aria-label="Architecture: client, DNS, load balancers, upload and download services, metadata service with cache and database, object storage, sync and search"></svg>
+<p class="cap" id="cap" aria-live="polite"></p>
+<div class="key"><span><i style="background:var(--mut)"></i>Routing</span><span><i style="background:var(--ctl)"></i>Control plane: decisions and orchestration</span><span><i style="background:var(--dat)"></i>Data plane: file bytes</span><span>Click any box to read its job.</span></div>
+<div class="panel" id="panel"></div>
+</section>
+
+<h2>Start from the request, not the boxes</h2>
+<p class="sub">Never begin by drawing boxes. Follow one request and ask who is responsible. Components appear on their own.</p>
+<div class="split">
+<div class="card"><h3>The loop</h3><ul><li>User uploads a file</li><li>What happens next?</li><li>Which component is responsible?</li><li>Repeat</li></ul></div>
+<div class="card d"><h3>Layers</h3><ul><li>Client</li><li>Routing</li><li>Business logic</li><li>Metadata</li><li>Storage</li></ul><p style="margin-top:8px">Easier to maintain, scale and test.</p></div>
+</div>
+
+<h2>The twelve components</h2>
+<p class="sub">Each has one reason to exist. The same cards open from the diagram above.</p>
+<div class="grid" id="grid"></div>
+
+<h2>Metadata and data live apart</h2>
+<p class="sub">Separation of concerns: one primary job per service.</p>
+<table>
+<tr><th></th><th>Examples</th><th>Stored in</th></tr>
+<tr><td>Metadata</td><td>File name, owner, folder, permissions</td><td>Metadata database</td></tr>
+<tr><td>Actual data</td><td>PDF, image, video</td><td>Object storage</td></tr>
+</table>
+<table style="margin-top:16px">
+<tr><th>Service</th><th>Responsibility</th></tr>
+<tr><td>Upload service</td><td>Upload workflow</td></tr>
+<tr><td>Download service</td><td>Download workflow</td></tr>
+<tr><td>Metadata service</td><td>Metadata management</td></tr>
+<tr><td>Object storage</td><td>File storage</td></tr>
+<tr><td>Sync service</td><td>Device synchronization</td></tr>
+</table>
+
+<h2>Scale each service by its workload</h2>
+<p class="sub">From capacity estimation: downloads carry far more traffic than uploads, so the Download service scales on its own.</p>
+<div class="bars" id="bars">
+<div class="bar"><span>Uploads</span><div style="--w:20%;background:var(--ctl)">23 GB/sec</div></div>
+<div class="bar"><span>Downloads</span><div style="--w:100%;background:var(--dat)">116 GB/sec</div></div>
+</div>
+
+<h2>Two planes</h2>
+<div class="split">
+<div class="card"><h3>Control plane</h3><p>Decides and orchestrates.</p><ul><li>Authentication</li><li>Authorization</li><li>Upload coordination</li></ul></div>
+<div class="card d"><h3>Data plane</h3><p>Moves and stores the bytes.</p><ul><li>Object storage</li><li>File transfer</li></ul></div>
+</div>
+
+<h2>Kept out of the HLD on purpose</h2>
+<p class="sub">These belong to later modules.</p>
+<div class="chips"><span>Chunk upload</span><span>Presigned URLs</span><span>Database schema</span><span>Retry logic</span><span>Failure recovery</span><span>Polling vs WebSockets</span><span>Cache eviction policies</span><span>Database sharding</span><span>Replication</span><span>Consistency models</span></div>
+
+<h2>Interview habits</h2>
+<ol class="tips">
+<li><b>Skip the database and Redis at first.</b> Identify responsibilities before anything else.</li>
+<li><b>Name components before technologies.</b> Say Metadata service, not MySQL.</li>
+<li><b>Make every service answer one question:</b> why does it exist? If the answer is unclear, drop it.</li>
+<li><b>Let requirements drive the design.</b> Heavy download traffic justifies a Download service. "We always make one" does not.</li>
+<li><b>Know when to stop adding boxes.</b> A good HLD holds only the building blocks the functional requirements need.</li>
+</ol>
+
+<h2>Where we stand</h2>
+<div class="done"><span>Module 1: Requirements</span><span>Module 2: Capacity estimation</span><span>Module 3: High-level design</span></div>
+<ul style="margin-top:16px;padding-left:20px;color:var(--mut)"><li>Check list complete: client, DNS, both load balancers, upload, download, metadata service and database, object storage, cache, sync, search (optional).</li></ul>
+
+<section class="next">
+<h2>Module 4: Upload pipeline</h2>
+<p>We move from what components exist to how they collaborate, keeping the HLD intact.</p>
+<ul><li>End-to-end upload flow</li><li>Upload sessions</li><li>Presigned URLs</li><li>Multipart (chunked) uploads</li><li>Metadata creation</li><li>Upload lifecycle</li><li>Why direct upload to object storage wins</li><li>Complete sequence diagram</li></ul>
+</section>
+</main>
+
+<script>
+const NS='http://www.w3.org/2000/svg',svg=document.getElementById('svg'),cap=document.getElementById('cap'),panel=document.getElementById('panel');
+const E={eCD:'M160,66H200',eDG:'M340,66H380',eGR:'M520,66H560',eRU:'M630,92V150',eRD:'M700,66H960V350H630V322',eUM:'M560,176H420V210',eDM:'M560,296H420V262',eUO:'M700,176H850V210',eDO:'M700,296H850V262',eMC:'M340,236H300V176H260',eMD:'M340,236H300V326H260',eSM:'M380,400V262',eQM:'M210,400V370H350V262'};
+// id:[x,y,label,plane]
+const N={client:[20,40,'Client','route'],dns:[200,40,'DNS','route'],glb:[380,40,'Global|load balancer','route'],rlb:[560,40,'Regional|load balancer','route'],up:[560,150,'Upload|service','ctl'],down:[560,270,'Download|service','ctl'],meta:[340,210,'Metadata service','ctl'],cache:[120,150,'Cache','ctl'],db:[120,300,'Metadata|database','ctl'],obj:[780,210,'Object|storage','data'],sync:[310,400,'Sync service','ctl'],search:[140,400,'Search (optional)','ctl']};
+const C={
+client:['Client','Every user-facing app.',['Upload files','Download files','Browse folders','Search files','Synchronize devices'],'Web browser, Android, iOS and the desktop sync client.'],
+dns:['DNS','Turns drive.google.com into Google’s infrastructure.',['Domain resolution','Direct users toward Google infrastructure'],''],
+glb:['Global load balancer','Sends each user to the nearest healthy region: India to Mumbai, not California.',['Lower latency','Disaster recovery','Geographic routing'],''],
+rlb:['Regional load balancer','Spreads requests across healthy service instances inside a region.',['Health checking','Load balancing','Horizontal scalability'],''],
+up:['Upload service','Runs the upload workflow.',['Authenticate the user','Authorize the upload','Validate the request','Check storage quota','Coordinate the upload'],'Does not store files. The bytes go to object storage.'],
+down:['Download service','Runs the download workflow.',['Validate the request','Verify permissions','Coordinate the download'],'Separate from upload because download traffic is much higher, so each scales on its own.'],
+meta:['Metadata service','Owns everything about a file except its content.',['File name and owner','Folder location and size','Creation and modification time','Permissions and sharing'],'Does not store file content.'],
+db:['Metadata database','Structured records: file ID, owner ID, name, parent folder, object key, permissions, created and updated time.',['Source of truth for metadata','Holds the object key that points to the bytes'],'The binary file lives elsewhere.'],
+obj:['Object storage','Holds the actual bytes: PDFs, images, videos, ZIPs, documents.',['Durable storage','Large binary objects','Highly scalable'],'Knows nothing about folders, ownership or permissions. The Metadata service owns those.'],
+cache:['Cache','Cuts repeated database queries by keeping hot metadata close.',['Folder contents','File metadata','Permission information','Recently opened folders'],'Gives lower latency, less database load and a smoother experience.'],
+sync:['Sync service','Keeps a user’s devices in step. Upload on a laptop, see it on phone, tablet and desktop.',['Track file changes','Coordinate synchronization','Notify connected devices'],'How it notifies (polling, WebSockets) is outside HLD.'],
+search:['Search service','Fast file search: “Resume” finds Resume.pdf, Resume_Final.pdf, Resume_2026.pdf.',['Optional for a basic interview HLD','Add it later with advanced features'],'Separate because search workloads differ a lot from metadata CRUD.']};
+const PL={route:'Routing',ctl:'Control plane',data:'Data plane'};
+Object.entries(E).forEach(([id,d])=>{const p=document.createElementNS(NS,'path');p.id=id;p.setAttribute('d',d);p.setAttribute('class','edge'+(id=='eQM'?' opt':''));svg.appendChild(p)});
+Object.entries(N).forEach(([id,[x,y,l,pl]])=>{const w=id=='meta'?160:140,g=document.createElementNS(NS,'g');g.id='n-'+id;g.setAttribute('class','node '+pl);g.setAttribute('tabindex',0);g.setAttribute('role','button');g.setAttribute('aria-label',C[id][0]);
+g.innerHTML=`<rect x="${x}" y="${y}" width="${w}" height="52" rx="12"/>`+l.split('|').map((t,i,a)=>`<text x="${x+w/2}" y="${y+26+(i-(a.length-1)/2)*16+5}">${t}</text>`).join('');
+g.onclick=()=>show(id);g.onkeydown=e=>{if(e.key=='Enter'||e.key==' '){e.preventDefault();show(id)}};svg.appendChild(g)});
+function show(id){document.querySelectorAll('.node').forEach(n=>n.classList.remove('sel'));document.getElementById('n-'+id).classList.add('sel');const[c,d,l,no]=C[id];
+panel.innerHTML=`<div><h3>${c}<span class="tag ${N[id][3]}">${PL[N[id][3]]}</span></h3><p>${d}</p></div><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul>${no?`<p class="no">${no}</p>`:''}`}
+document.getElementById('grid').innerHTML=Object.keys(C).map(id=>{const[c,d,l,no]=C[id];return`<div class="card"><h3>${c}<span class="tag ${N[id][3]}">${PL[N[id][3]]}</span></h3><p>${d}</p><ul>${l.map(x=>`<li>${x}</li>`).join('')}</ul>${no?`<p style="margin-top:10px">${no}</p>`:''}</div>`}).join('');
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const P=(e,t,n,k,r)=>({e,t,n,k,r});
+const S={
+up:[P(['eCD'],'The client asks DNS to resolve drive.google.com.',['client','dns'],'route'),P(['eDG'],'The global load balancer picks the nearest healthy region, such as Mumbai instead of California.',['glb'],'route'),P(['eGR'],'The regional load balancer finds a healthy service instance.',['rlb'],'route'),P(['eRU'],'The Upload service authenticates the user, checks permission and quota, and coordinates the upload. It never stores the file.',['up'],'ctl'),P(['eUM'],'The Metadata service creates the record: name, owner, folder.',['meta'],'ctl'),P(['eMD'],'The record, with its object key, is saved in the metadata database.',['db'],'ctl'),P(['eUO'],'The file bytes go to object storage: the data plane.',['obj'],'data')],
+down:[P(['eCD'],'The client resolves the domain through DNS.',['client','dns'],'route'),P(['eDG'],'The global load balancer picks the nearest healthy region.',['glb'],'route'),P(['eGR'],'The regional load balancer picks a healthy instance.',['rlb'],'route'),P(['eRD'],'The Download service validates the request. It is separate because downloads outweigh uploads.',['down'],'route'),P(['eDM'],'The Metadata service verifies permissions and finds the object key.',['meta'],'ctl'),P(['eMC'],'The cache answers frequent lookups so the database is not hit every time.',['cache'],'ctl'),P(['eDO'],'The bytes stream back from object storage.',['obj'],'data',1)],
+sync:[P(['eSM'],'A file lands from the laptop. The Sync service tracks the change through the Metadata service.',['sync','meta'],'ctl'),P([],'It then notifies the other connected devices: mobile, tablet, desktop. How it notifies is a later module.',['sync','client'],'ctl')],
+search:[P(['eQM'],'The optional Search service reads file metadata so “Resume” finds Resume.pdf, Resume_Final.pdf and Resume_2026.pdf. Its load differs from metadata CRUD, so it stays separate.',['search','meta'],'ctl')]};
+let tok=0;const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function fly(id,k,rev,t){return new Promise(res=>{const p=document.getElementById(id),L=p.getTotalLength();p.classList.add('on',k);if(RM)return res();const d=document.createElementNS(NS,'circle');d.setAttribute('r',7);d.setAttribute('class','pkt '+k);svg.appendChild(d);const t0=performance.now(),D=Math.max(600,L*4);(function f(now){if(t!=tok){d.remove();return res()}const q=Math.min(1,(now-t0)/D),pt=p.getPointAtLength((rev?1-q:q)*L);d.setAttribute('cx',pt.x);d.setAttribute('cy',pt.y);q<1?requestAnimationFrame(f):(d.remove(),res())})(t0)})}
+async function run(s){const t=++tok;document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s==s));document.querySelectorAll('.edge').forEach(e=>e.setAttribute('class','edge'+(e.id=='eQM'?' opt':'')));document.querySelectorAll('.node').forEach(n=>n.classList.remove('hot'));cap.textContent='';
+for(const st of S[s]){if(t!=tok)return;st.n.forEach(n=>document.getElementById('n-'+n).classList.add('hot'));cap.textContent=st.t;await Promise.all(st.e.map(e=>fly(e,st.k,st.r,t)));await sleep(RM?1800:700)}
+if(t==tok)cap.textContent+=' Done. Click a tab to replay.'}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>run(b.dataset.s));
+show('up');run('up');
+new IntersectionObserver((a,o)=>a.forEach(x=>{if(x.isIntersecting){x.target.classList.add('go');o.disconnect()}})).observe(document.getElementById('bars'));
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Drive / Dropbox – Download Pipeline</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--tx:#161a2b;--mut:#5a6280;--ac:#3b6cf6;--ac2:#12a37f;--wn:#e0572d;--bd:#dfe3ef;--code:#eef1fa;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1120;--card:#171b30;--tx:#e8ebf8;--mut:#99a1c4;--ac:#7c9cff;--ac2:#3fd3a8;--wn:#ff8a63;--bd:#2a3050;--code:#10142a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1120;--card:#171b30;--tx:#e8ebf8;--mut:#99a1c4;--ac:#7c9cff;--ac2:#3fd3a8;--wn:#ff8a63;--bd:#2a3050;--code:#10142a;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:60px}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+nav{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--bd);display:flex;gap:4px;overflow-x:auto;padding:8px 12px;white-space:nowrap}
+nav a{color:var(--mut);text-decoration:none;font-size:13px;padding:4px 10px;border-radius:99px}nav a:hover{background:var(--code);color:var(--ac)}
+header{padding:56px 20px 36px;text-align:center;background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff}
+header h1{margin:0 0 8px;font-size:clamp(26px,5vw,44px)}header p{margin:0;opacity:.92}
+main{max-width:1020px;margin:0 auto;padding:20px 16px 60px}
+section{margin:28px 0}h2{font-size:22px;margin:0 0 12px;display:flex;gap:10px;align-items:center}
+h2 b{background:var(--ac);color:#fff;border-radius:8px;font-size:13px;padding:2px 9px}
+h3{font-size:16px;margin:0 0 6px;color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+ul{margin:6px 0;padding-left:20px}li{margin:3px 0}
+code,pre{background:var(--code);border-radius:6px;font:13px ui-monospace,Menlo,Consolas,monospace}
+code{padding:1px 6px}pre{padding:10px 12px;margin:8px 0;overflow-x:auto}
+.mut{color:var(--mut)}.tag{display:inline-block;font-size:12px;border:1px solid var(--bd);border-radius:99px;padding:1px 10px;margin:2px;color:var(--mut)}
+.chain{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}
+.chain span{background:var(--code);border:1px solid var(--bd);border-radius:8px;padding:4px 10px;font-size:13px}
+.chain i{font-style:normal;color:var(--ac);animation:nudge 1.2s ease-in-out infinite}
+.chain .x{border-color:var(--wn);color:var(--wn)}.chain .ok{border-color:var(--ac2);color:var(--ac2)}
+@keyframes nudge{50%{transform:translateX(4px)}}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--bd);padding:8px 10px;text-align:left;vertical-align:top}th{color:var(--ac)}
+.rv{opacity:0;transform:translateY(18px);transition:.6s}.rv.in{opacity:1;transform:none}
+svg{width:100%;height:auto;display:block}svg text{font:13px system-ui,sans-serif;fill:var(--tx);text-anchor:middle}
+.bx{fill:var(--card);stroke:var(--ac);stroke-width:1.5}.bx.g{stroke:var(--ac2)}.bx.o{stroke:var(--wn)}
+.ln{stroke:var(--mut);stroke-width:1.6;fill:none;stroke-dasharray:6 6;animation:dash 1s linear infinite}
+.ln.s{stroke:var(--ac2)}.pl{font-size:12px!important;fill:var(--mut)!important}.band{fill:var(--code)}
+.dot{fill:var(--ac)}.dot.g{fill:var(--ac2)}
+@keyframes dash{to{stroke-dashoffset:-12}}
+.pb{height:18px;background:var(--code);border-radius:99px;overflow:hidden;border:1px solid var(--bd)}
+.pb div{height:100%;width:0;background:var(--ac2);transition:width .1s linear}
+.blocks{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;margin:10px 0}
+.blocks div{background:var(--code);border:1px solid var(--bd);border-radius:5px;text-align:center;font-size:11px;padding:6px 0}
+.blocks .h{background:var(--ac);color:#fff;border-color:var(--ac);animation:pulse 1.6s infinite;animation-delay:calc(var(--i)*.15s)}
+@keyframes pulse{50%{opacity:.45}}
+footer{text-align:center;color:var(--mut);padding:0 16px 40px;font-size:14px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+</style></head><body>
+<nav><a href="#obj">Objectives</a><a href="#arch">Architecture</a><a href="#svc">Service</a><a href="#url">Signed URL</a><a href="#range">Range &amp; Resume</a><a href="#cdn">CDN</a><a href="#fail">Failures</a><a href="#mon">Monitoring</a><a href="#cmp">Compare</a><a href="#qa">Interview Q&amp;A</a></nav>
+<header><h1>Download Pipeline – Deep Dive</h1><p>Google Drive / Dropbox · interview-ready notes</p></header>
+<main>
+
+<section id="obj" class="rv"><h2><b>1</b>Objectives</h2><div class="card"><p>The download pipeline is responsible for:</p><ul><li>Securely serving files</li><li>Supporting large file downloads</li><li>Supporting resume after interruption</li><li>Supporting partial downloads (Range Requests)</li><li>Minimizing latency</li><li>Reducing Object Storage load</li><li>Scaling to millions of concurrent downloads</li></ul></div></section>
+
+<section id="arch" class="rv"><h2><b>2</b>High-Level Architecture</h2>
+<div class="card"><svg viewBox="0 0 940 460" role="img" aria-label="Download pipeline control plane and data plane">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor" style="color:var(--mut)"/></marker></defs>
+<rect class="band" x="0" y="0" width="940" height="225" rx="12" opacity=".6"/><text x="12" y="22" style="text-anchor:start;font-weight:700">CONTROL PLANE</text>
+<g><rect class="bx" x="10" y="50" width="115" height="50" rx="10"/><text x="67" y="80">Client</text>
+<rect class="bx" x="160" y="50" width="115" height="50" rx="10"/><text x="217" y="80">DNS</text>
+<rect class="bx" x="310" y="50" width="115" height="50" rx="10"/><text x="367" y="76">Global</text><text x="367" y="91">Load Balancer</text>
+<rect class="bx" x="460" y="50" width="115" height="50" rx="10"/><text x="517" y="76">Regional</text><text x="517" y="91">Load Balancer</text>
+<rect class="bx" x="610" y="50" width="115" height="50" rx="10"/><text x="667" y="80">Rate Limiter</text>
+<rect class="bx g" x="750" y="50" width="180" height="50" rx="10"/><text x="840" y="80" style="font-weight:700">Download Service</text></g>
+<g marker-end="url(#ar)"><line class="ln" x1="125" y1="75" x2="158" y2="75"/><line class="ln" x1="275" y1="75" x2="308" y2="75"/><line class="ln" x1="425" y1="75" x2="458" y2="75"/><line class="ln" x1="575" y1="75" x2="608" y2="75"/><line class="ln" x1="725" y1="75" x2="748" y2="75"/></g>
+<path class="ln" d="M840 100V125M840 125H95M95 125V148M280 125V148M465 125V148M650 125V148M840 125V148" style="stroke-dasharray:none;opacity:.5"/>
+<g><rect class="bx" x="10" y="150" width="170" height="50" rx="10"/><text x="95" y="180">Authenticate</text>
+<rect class="bx" x="196" y="150" width="170" height="50" rx="10"/><text x="281" y="180">Authorize</text>
+<rect class="bx" x="382" y="150" width="170" height="50" rx="10"/><text x="467" y="180">Metadata Cache</text>
+<rect class="bx" x="568" y="150" width="170" height="50" rx="10"/><text x="653" y="180">Metadata Service</text>
+<rect class="bx g" x="755" y="150" width="170" height="50" rx="10"/><text x="840" y="174">Generate</text><text x="840" y="190">Signed URL</text></g>
+<path class="ln s" d="M840 200V250H90V305" marker-end="url(#ar)"/><text class="pl" x="470" y="244">Short-lived Signed URL returned to client (e.g. 5 min)</text>
+<rect class="band" x="0" y="262" width="940" height="198" rx="12" opacity=".6"/><text x="12" y="284" style="text-anchor:start;font-weight:700">DATA PLANE</text>
+<g><rect class="bx" x="10" y="310" width="160" height="50" rx="10"/><text x="90" y="340">Client</text>
+<rect class="bx" x="200" y="310" width="160" height="50" rx="10"/><text x="280" y="340">CDN</text>
+<rect class="bx o" x="390" y="310" width="160" height="50" rx="10"/><text x="470" y="340">Cache Hit?</text>
+<rect class="bx" x="580" y="310" width="160" height="50" rx="10"/><text x="660" y="340">Object Storage</text>
+<rect class="bx g" x="770" y="310" width="160" height="50" rx="10"/><text x="850" y="334">HTTP File</text><text x="850" y="350">Streaming</text></g>
+<g marker-end="url(#ar)"><line class="ln" x1="170" y1="335" x2="198" y2="335"/><line class="ln" x1="360" y1="335" x2="388" y2="335"/><line class="ln" x1="550" y1="335" x2="578" y2="335"/><line class="ln" x1="740" y1="335" x2="768" y2="335"/><path class="ln s" d="M470 360V412H850V362"/></g>
+<text class="pl" x="565" y="326">No</text><text class="pl" x="660" y="405">Yes (cache hit)</text><text class="pl" x="660" y="378">miss → origin, only on cache miss</text>
+<circle class="dot" r="6"><animateMotion dur="4s" repeatCount="indefinite" path="M67 75H840V150"/></circle>
+<circle class="dot g" r="6"><animateMotion dur="5s" repeatCount="indefinite" path="M840 200V250H90V335H850"/></circle>
+</svg>
+<p class="mut" style="margin:6px 0 0;font-size:14px">This is also the <b>final download pipeline</b>: control plane authorizes and signs; data plane streams bytes via CDN/Object Storage using HTTP GET (Range Request).</p></div></section>
+
+<section id="svc"><h2 class="rv"><b>3–4</b>Initialization &amp; Download Service</h2>
+<div class="card rv"><h3>3. Download Initialization</h3><p>When the user clicks <code>Download</code>, the client does <b>NOT</b> directly contact Object Storage. Instead it calls:</p><pre>POST /download/init
+GET  /download/{fileId}</pre><p>The Download Service handles the request.</p></div>
+<div class="grid" style="margin-top:12px">
+<div class="card rv"><h3>Authentication</h3><p>Validate:</p><ul><li>JWT</li><li>Access Token</li><li>User Identity</li></ul></div>
+<div class="card rv"><h3>Authorization</h3><p>Verify:</p><ul><li>Owner</li><li>Shared Permission</li><li>Public Link</li><li>Read Access</li></ul></div>
+<div class="card rv"><h3>Metadata Lookup</h3><p>Download Service queries Metadata Service. Required:</p><ul><li>Object Key</li><li>File Size</li><li>Owner</li><li>Permission</li><li>MIME Type</li></ul></div>
+<div class="card rv"><h3>Metadata Cache</h3><div class="chain"><span>Download Service</span><i>→</i><span>Metadata Cache</span><i>→</i><span>Metadata Database</span></div><p>Benefits:</p><ul><li>Faster response</li><li>Lower DB load</li><li>Better availability</li></ul></div>
+<div class="card rv"><h3>Generate Signed URL</h3><p>After verification, generate a <b>short-lived Signed URL</b> (e.g. <code>Expires = 5 Minutes</code>). Purpose: allow the client to download directly from Object Storage.</p></div></div></section>
+
+<section id="url"><h2 class="rv"><b>5–6</b>Signed URL &amp; No Download Session</h2>
+<div class="grid"><div class="card rv"><h3>5. Why Signed URL?</h3><p><b>Without</b> Signed URL:</p><div class="chain"><span>Client</span><i>→</i><span class="x">Download Service</span><i>→</i><span>Object Storage</span><i>→</i><span class="x">Download Service</span><i>→</i><span>Client</span></div><p>Download Service becomes a <b>bandwidth bottleneck</b>.</p><p><b>With</b> Signed URL:</p><div class="chain"><span>Client</span><i>→</i><span>Download Service</span><i>→</i><span class="ok">Signed URL</span><i>→</i><span>Client</span><i>→</i><span class="ok">Object Storage</span></div><p>Now bytes never pass through Download Service.</p></div>
+<div class="card rv"><h3>6. No Download Session</h3><p>Unlike uploads, downloads usually don’t require a <code>Download Session</code>. Downloads are not long-running coordinated workflows. No need to track:</p><ul><li>Chunks</li><li>Merge</li><li>Completion</li><li>Upload State</li></ul><div class="chain"><span>Authorize</span><i>→</i><span>Stream</span><i>→</i><span class="ok">Done</span></div></div></div></section>
+
+<section id="range"><h2 class="rv"><b>7–12</b>Range Requests, Resume &amp; Storage</h2>
+<div class="grid"><div class="card rv"><h3>7. HTTP Range Requests</h3><pre>GET /movie.mp4
+Range: bytes=1000-</pre><p>Meaning: <i>start sending from byte 1000.</i> Server responds <code>206 Partial Content</code>.</p><h3 style="margin-top:12px">8. Why Range Requests?</h3><ul><li>Resume Download</li><li>Video Streaming</li><li>PDF Preview</li><li>Random File Access</li></ul><p class="mut">…all without downloading the entire file.</p></div>
+<div class="card rv"><h3>9. Resume Download (live demo)</h3><p>100 GB file, downloaded 80 GB, network lost. Client reconnects with <code>Range: bytes=80GB-</code>. Storage resumes streaming from the requested byte. No restart.</p><div class="pb"><div id="bar"></div></div><p id="st" class="mut" style="margin:8px 0 0">Starting…</p></div></div>
+<div class="grid" style="margin-top:12px"><div class="card rv"><h3>10. Who Tracks Progress?</h3><p>Unlike upload, the <b>server tracks nothing</b>. The client tracks downloaded bytes (e.g. 80 GB) and resumes from there. Client knows:</p><ul><li>Bytes written to disk</li><li>Current progress</li><li>Resume offset</li></ul></div>
+<div class="card rv"><h3>11. Object Storage Range Handling</h3><p>For <code>Range: 80GB</code> storage does <b>NOT</b> scan byte 1, byte 2 … byte 80 GB. Objects are stored internally as blocks (Block 1, 2, 3 …). Storage computes:</p><pre>Block Number = Byte Offset / Block Size</pre><p>Then streams the remaining blocks.</p><div class="blocks" id="blk"></div></div>
+<div class="card rv"><h3>12. Invalid Range</h3><pre>Range: bytes=500GB-    (file = 100 GB)</pre><p>Storage responds <code>416 Range Not Satisfiable</code>. Client revalidates its local download state.</p></div></div></section>
+
+<section id="cdn"><h2 class="rv"><b>13–14</b>CDN &amp; Public vs Private</h2>
+<div class="grid"><div class="card rv"><h3>13. CDN</h3><p><b>Without CDN:</b></p><div class="chain"><span>Users</span><i>→</i><span class="x">Object Storage</span></div><p>High latency. High bandwidth.</p><p><b>With CDN:</b></p><div class="chain"><span>Users</span><i>→</i><span class="ok">Nearest Edge</span><i>→</i><span>Object Storage (only cache miss)</span></div><p>Benefits: lower latency · reduced bandwidth · better scalability.</p></div>
+<div class="card rv"><h3>14. Public vs Private Files</h3><p><b>Public</b> (e.g. <code>Linux.iso</code>): excellent CDN candidates.</p><p><b>Private</b> (e.g. <code>Salary.xlsx</code>) need:</p><ul><li>Signed URL</li><li>Private Cache</li><li>Authorization</li></ul><p>Never expose publicly.</p></div></div></section>
+
+<section id="fail"><h2 class="rv"><b>15–19</b>Expiry, Failure, Limits &amp; Scale</h2>
+<div class="grid">
+<div class="card rv"><h3>15. Signed URL Expiration</h3><p>URL expires in 5 minutes. A download started before expiry usually keeps its current HTTP connection. If the connection breaks later, client requests a <b>new Signed URL</b>, then resumes:</p><pre>Range: bytes=80GB-</pre></div>
+<div class="card rv"><h3>16. Download Failure</h3><p>Downloaded 60 GB, Wi-Fi lost. Object Storage simply stops streaming; server keeps no session. Client reconnects:</p><pre>Range: bytes=60GB-</pre><p>Download resumes.</p></div>
+<div class="card rv"><h3>17. Rate Limiting</h3><p>Prevent abuse (e.g. a user firing 500 downloads). Limit:</p><ul><li>Concurrent downloads</li><li>Requests/minute</li><li>Bandwidth</li></ul><p>Reject with <code>429 Too Many Requests</code>.</p></div>
+<div class="card rv"><h3>18. Object Storage Failure</h3><p>Node A crashes. Replicas A, B, C exist; download automatically switches to a healthy replica. Client unaware.</p></div></div>
+<div class="card rv" style="margin-top:12px"><h3>19. Multi-Region Downloads</h3><p>Example: file in USA, user in India.</p><ul><li><b>CDN:</b> serve from nearby edge.</li><li><b>Cross-Region Replication:</b> replicate hot objects USA → India → Singapore; nearest region serves the user.</li></ul><p><b>Trade-off:</b> higher storage cost, lower latency.</p></div></section>
+
+<section id="mon"><h2 class="rv"><b>20</b>Monitoring</h2>
+<div class="grid"><div class="card rv"><h3>Download Latency</h3>Time from request to completion.</div><div class="card rv"><h3>First Byte Latency</h3>How quickly streaming starts.</div><div class="card rv"><h3>Download Success Rate</h3><code>Successful Downloads / Total Downloads</code></div><div class="card rv"><h3>CDN Cache Hit Ratio</h3><code>Hits / Total Requests</code> – higher is better.</div><div class="card rv"><h3>Signed URL Failures</h3>Track expired URLs, invalid signature, authorization failure.</div><div class="card rv"><h3>Regional Metrics</h3>Track latency by region.</div></div></section>
+
+<section id="cmp"><h2 class="rv"><b>21–22</b>Upload vs Download &amp; Status Codes</h2>
+<div class="card rv tw"><table><tr><th>Upload</th><th>Download</th></tr>
+<tr><td>Upload Session required</td><td>Usually no Download Session</td></tr><tr><td>Client splits into chunks</td><td>HTTP Range Requests</td></tr><tr><td>Server tracks upload progress</td><td>Client tracks download progress</td></tr><tr><td>Merge required</td><td>No merge</td></tr><tr><td>Completion API required</td><td>No completion API</td></tr><tr><td>Chunk numbering</td><td>Byte offsets</td></tr><tr><td>Idempotent uploads</td><td>Retry GET requests</td></tr><tr><td>Upload state machine</td><td>Stateless streaming</td></tr></table></div>
+<div class="card rv tw" style="margin-top:12px"><table><tr><th>Status</th><th>Meaning</th></tr><tr><td><code>200 OK</code></td><td>Full file download</td></tr><tr><td><code>206 Partial Content</code></td><td>Range Request</td></tr><tr><td><code>403 Forbidden</code></td><td>Signed URL expired / Unauthorized</td></tr><tr><td><code>404 Not Found</code></td><td>Object missing</td></tr><tr><td><code>416 Range Not Satisfiable</code></td><td>Invalid byte range</td></tr><tr><td><code>429 Too Many Requests</code></td><td>Rate limited</td></tr></table></div></section>
+
+<section id="pr" class="rv"><h2><b>23</b>Design Principles Learned</h2><div class="card"><span class="tag">Separate Control Plane from Data Plane</span><span class="tag">Stateless Download Service</span><span class="tag">Direct Object Storage download</span><span class="tag">Signed URL authorization</span><span class="tag">HTTP Range Requests</span><span class="tag">Resume without restarting</span><span class="tag">CDN for hot content</span><span class="tag">Metadata Cache</span><span class="tag">Rate Limiting</span><span class="tag">Replica-based fault tolerance</span><span class="tag">Monitoring &amp; Observability</span><span class="tag">Client-managed download progress</span><span class="tag">Reuse HTTP protocol instead of inventing new mechanisms</span></div></section>
+
+<section id="qa"><h2 class="rv">Common Interview Questions</h2>
+<div class="card rv tw"><table><tr><th>Question</th><th>Key Idea</th></tr>
+<tr><td>Why Download Service?</td><td>Authentication &amp; authorization</td></tr><tr><td>Why Signed URL?</td><td>Offload bandwidth from application servers</td></tr><tr><td>Why no Download Session?</td><td>Download is a simple stream, not a coordinated workflow</td></tr><tr><td>How resume works?</td><td>HTTP Range Requests</td></tr><tr><td>Who tracks download progress?</td><td>Client</td></tr><tr><td>Why CDN?</td><td>Lower latency &amp; reduce origin traffic</td></tr><tr><td>Public vs Private caching?</td><td>Signed URLs &amp; authenticated CDN</td></tr><tr><td>What if Signed URL expires?</td><td>Request a new URL and resume with Range</td></tr><tr><td>What if Metadata DB is down?</td><td>Metadata Cache serves hot files</td></tr><tr><td>What if Object Storage node fails?</td><td>Replica serves the request</td></tr><tr><td>How prevent abuse?</td><td>Rate limiting &amp; throttling</td></tr><tr><td>How does storage locate byte 80 GB?</td><td>Internal block mapping, not scanning</td></tr></table></div></section>
+
+<section class="rv"><h2>🎯 My Review &amp; Next Module</h2><div class="card"><p>Both the <b>Upload Pipeline</b> and <b>Download Pipeline</b> are now covered to a depth suitable for <b>senior SDE / system design interviews</b>. We didn’t just draw boxes: we discussed why each component exists, how failures are handled, how client and server divide responsibilities, and what trade-offs are involved.</p><h3>Next: Metadata Service &amp; Database Schema</h3><p class="mut">This module ties together everything built so far.</p><ul><li>File &amp; Folder schema</li><li>Folder hierarchy representation</li><li>Metadata indexes</li><li>Sharing permissions</li><li>Version history</li><li>Search support</li><li>Cache invalidation</li><li>Metadata sharding</li></ul></div></section>
+</main><footer>Download Pipeline · Drive / Dropbox system design notes</footer>
+<script>
+var io=new IntersectionObserver(function(e){e.forEach(function(x){if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target)}})},{threshold:.08});
+document.querySelectorAll('.rv').forEach(function(n){io.observe(n)});
+var b=document.getElementById('blk');for(var i=1;i<=12;i++){var d=document.createElement('div');d.textContent='B'+i;if(i>=9){d.className='h';d.style.setProperty('--i',i-9)}b.appendChild(d)}
+var bar=document.getElementById('bar'),st=document.getElementById('st');
+function z(t){return new Promise(function(r){setTimeout(r,t)})}
+async function run(){for(;;){bar.style.width='0%';st.textContent='Downloading… (client tracks bytes written)';
+for(var p=0;p<=80;p++){bar.style.width=p+'%';await z(40)}
+bar.style.background='var(--wn)';st.textContent='⚠ Network lost at 80 GB – server keeps no session';await z(1800);
+bar.style.background='var(--ac2)';st.textContent='Client asks for new Signed URL, sends Range: bytes=80GB- → 206 Partial Content';await z(1500);
+for(p=80;p<=100;p++){bar.style.width=p+'%';await z(50)}
+st.textContent='Done ✓ – resumed without restarting';await z(2500)}}
+run();
+</script></body></html>

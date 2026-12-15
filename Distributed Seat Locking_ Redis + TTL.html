@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Distributed Seat Locking: Redis + TTL</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<h1>Distributed System mein Seat Locking (Redis + TTL)</h1>
+<p class="sub">BookMyShow LLD · Concurrency · Interview notes</p>
+<p class="lead">C++ code mein ek machine ka <b>mutex</b> kaafi tha. Distributed system mein multiple servers hote hain, isliye humein ek <b>common lock</b> chahiye jise sab servers dekh sakein. Wo kaam <b>Redis</b> karta hai, aur 5 minute ka timeout <b>TTL</b> se aata hai.</p>
+
+<h2>1. Problem: C++ mutex kyun kaam nahi karega?</h2>
+<p>Tumhare code ka <code>seatLocks</code> mutex <b>ek hi process ki memory</b> mein rehta hai. Distributed system mein har server ki apni alag memory hoti hai. Server 1 ko lagta hai seat free hai, Server 2 ko bhi lagta hai free hai, dono apna local mutex le lete hain aur <b>double booking ho jaati hai</b>. Isliye lock ek common jagah par rakhna padta hai.</p>
+<figure class="fig"><svg viewBox="0 0 760 260" role="img" aria-label="Two servers send SET NX to one Redis key; only one gets OK">
+<rect class="c" x="8" y="20" width="100" height="46" rx="8"/><text x="58" y="47" text-anchor="middle">User A</text>
+<rect class="b" x="150" y="20" width="120" height="46" rx="8"/><text x="210" y="47" text-anchor="middle">Server 1</text>
+<rect class="c" x="8" y="190" width="100" height="46" rx="8"/><text x="58" y="217" text-anchor="middle">User B</text>
+<rect class="b" x="150" y="190" width="120" height="46" rx="8"/><text x="210" y="217" text-anchor="middle">Server 2</text>
+<path class="l" d="M108 43H150M108 213H150"/>
+<rect class="k" x="380" y="98" width="150" height="62" rx="8"/><text x="455" y="124" text-anchor="middle">Redis</text><text class="s" x="455" y="142" text-anchor="middle">lock:show42:seat5</text>
+<path class="l" d="M270 43H455V98"/><text class="s" x="340" y="36" text-anchor="middle">SET NX</text>
+<path class="l" d="M270 213H455V160"/><text class="s" x="340" y="206" text-anchor="middle">SET NX</text>
+<rect class="st" x="600" y="20" width="150" height="46" rx="8"/><text x="675" y="41" text-anchor="middle">OK</text><text class="s" x="675" y="56" text-anchor="middle">A ko lock mila</text>
+<rect class="b" x="600" y="190" width="150" height="46" rx="8"/><text x="675" y="211" text-anchor="middle">nil</text><text class="s" x="675" y="226" text-anchor="middle">B ko seat unavailable</text>
+<path class="l" d="M530 115H565V43H600"/>
+<path class="bad" d="M530 145H565V213H600"/>
+</svg><figcaption>Dono servers ek saath <code>SET NX</code> bhejein, Redis single-threaded hai, isliye sirf ek ko OK milta hai.</figcaption></figure>
+
+<h2>2. Single machine se distributed mein mapping</h2>
+<div class="tw"><table>
+<tr><th>Tumhare C++ code mein</th><th>Distributed system mein</th></tr>
+<tr><td><code>seatLocks[seatId]</code> (mutex)</td><td>Redis key: <code>lock:show42:seat5</code></td></tr>
+<tr><td><code>seatStatusMap = LOCKED</code></td><td>Wo Redis key <b>maujood hai</b> (existence hi LOCKED hai)</td></tr>
+<tr><td><code>seatStatusMap = BOOKED</code></td><td><b>Database</b> mein booking row</td></tr>
+<tr><td><code>seatStatusMap = AVAILABLE</code></td><td>Na Redis key, na DB row</td></tr>
+<tr><td>Status check + LOCKED set karna</td><td>Ek atomic Redis command (<code>SET NX</code>)</td></tr>
+<tr><td>Seat IDs sort karke lock lena</td><td>Same: sort karke hi keys lete hain</td></tr>
+<tr><td>Timeout ka koi concept nahi</td><td>Redis <b>TTL</b> (5 min baad key apne aap delete)</td></tr>
+</table></div>
+<p>Idea wahi hai, bas <b>mutex ki jagah Redis key</b> aa gayi.</p>
+
+<h2>3. Redis ka asli command</h2>
+<pre>SET lock:show42:seat5  &lt;userA-token&gt;  NX  EX 300</pre>
+<ul>
+<li><b>NX:</b> sirf tab set karo jab key pehle se na ho. Check aur set <b>ek hi atomic step</b> mein hota hai, jaise tumhare Phase 2 + Phase 3, bas ab race nahi hoti.</li>
+<li><b>EX 300:</b> 300 seconds (5 minute) ka TTL.</li>
+<li><b>token:</b> unique value (UUID) jo batati hai ki lock <b>kiska</b> hai.</li>
+</ul>
+<p>Result: <code>OK</code> matlab lock mil gaya, <code>nil</code> matlab kisi aur ke paas hai.</p>
+
+<h2>4. Poora flow (step by step)</h2>
+<figure class="fig"><svg viewBox="0 0 760 400" role="img" aria-label="Booking sequence with Redis lock, payment, database insert and lock release">
+<rect class="c" x="15" y="8" width="110" height="36" rx="8"/><text x="70" y="31" text-anchor="middle">User</text>
+<rect class="b" x="160" y="8" width="110" height="36" rx="8"/><text x="215" y="31" text-anchor="middle">App Server</text>
+<rect class="k" x="305" y="8" width="110" height="36" rx="8"/><text x="360" y="31" text-anchor="middle">Redis</text>
+<rect class="c" x="450" y="8" width="110" height="36" rx="8"/><text x="505" y="31" text-anchor="middle">Payment</text>
+<rect class="st" x="595" y="8" width="110" height="36" rx="8"/><text x="650" y="31" text-anchor="middle">Database</text>
+<path class="life" d="M70 44V385M215 44V385M360 44V385M505 44V385M650 44V385"/>
+<path class="l" d="M70 90H215"/><text class="s" x="142" y="82" text-anchor="middle">1 seats select (1,2,3)</text>
+<path class="l" d="M215 130H360"/><text class="s" x="288" y="122" text-anchor="middle">2 SET NX EX 300</text>
+<path class="ld" d="M360 170H215"/><text class="s" x="288" y="162" text-anchor="middle">3 OK / nil</text>
+<path class="l" d="M215 210H505"/><text class="s" x="360" y="202" text-anchor="middle">4 pay</text>
+<path class="ld" d="M505 250H215"/><text class="s" x="360" y="242" text-anchor="middle">5 SUCCESS / FAILED</text>
+<path class="l" d="M215 290H650"/><text class="s" x="432" y="282" text-anchor="middle">6 INSERT booking (unique show_id, seat_id)</text>
+<path class="l" d="M215 330H360"/><text class="s" x="288" y="322" text-anchor="middle">7 Lua: DEL if token mine</text>
+<path class="ld" d="M215 370H70"/><text class="s" x="142" y="362" text-anchor="middle">8 Booking confirmed</text>
+</svg><figcaption>Pehle seat IDs sort karo, phir har seat ka lock lo. Payment fail ho toh step 6 chhodkar seedha step 7 (release).</figcaption></figure>
+<p><b>Multi-seat ka rule:</b> agar seat 1 aur 2 mil gayi par 3 nahi mili, toh 1 aur 2 ko <b>turant chhodo</b>. Ye all-or-nothing hai. Ya teeno seats ek <b>Lua script</b> se ek atomic step mein lo.</p>
+
+<h2>5. Timeout ka scene</h2>
+<p>User ne seat lock ki, phir app band kar di aur payment bhool gaya. Is case mein <b>koi code chalane ki zaroorat nahi hai.</b></p>
+<figure class="fig"><svg viewBox="0 0 760 110" role="img" aria-label="Timeline: lock at 00:00, app closed at 00:01, TTL expiry at 05:00, seat available at 05:01">
+<rect class="c" x="8" y="10" width="170" height="56" rx="8"/><text x="93" y="33" text-anchor="middle">00:00</text><text class="s" x="93" y="52" text-anchor="middle">A ne seat 5 lock ki</text>
+<rect class="b" x="198" y="10" width="170" height="56" rx="8"/><text x="283" y="33" text-anchor="middle">00:01</text><text class="s" x="283" y="52" text-anchor="middle">A ne app band kar di</text>
+<rect class="k" x="388" y="10" width="170" height="56" rx="8"/><text x="473" y="33" text-anchor="middle">05:00</text><text class="s" x="473" y="52" text-anchor="middle">Redis ne key delete ki</text>
+<rect class="st" x="578" y="10" width="170" height="56" rx="8"/><text x="663" y="33" text-anchor="middle">05:01</text><text class="s" x="663" y="52" text-anchor="middle">B ab book kar sakta hai</text>
+<path class="l" d="M178 38H198M368 38H388M558 38H578"/>
+<text class="s" x="380" y="94" text-anchor="middle">Beech mein koi server code nahi chala: TTL khud kaam karta hai.</text>
+</svg></figure>
+<p>C++ mein timeout ke liye alag thread ya scheduler chahiye hota. Redis mein TTL ye khud karta hai, aur server crash ho jaaye tab bhi karta hai.</p>
+
+<h2>6. Locked seat user ko dikhni nahi chahiye</h2>
+<p>Seat layout dikhate waqt <b>do jagah</b> dekhte hain:</p>
+<ol>
+<li><b>Database</b> se BOOKED seats</li>
+<li><b>Redis</b> se LOCKED seats (<code>lock:show42:seat*</code> keys, <code>MGET</code> ya pipeline se)</li>
+</ol>
+<p>Dono mein se kisi mein bhi seat ho, toh UI par wo <b>unavailable</b> dikhti hai.</p>
+
+<h2>7. Do important galtiyan jo interviewer pakadta hai</h2>
+<h3>Galti 1: Token ke bina delete karna</h3>
+<figure class="fig"><svg viewBox="0 0 760 290" role="img" aria-label="Race: A's lock expires, B locks the seat, A's late delete removes B's lock">
+<rect class="c" x="60" y="8" width="120" height="36" rx="8"/><text x="120" y="31" text-anchor="middle">User A</text>
+<rect class="k" x="320" y="8" width="120" height="36" rx="8"/><text x="380" y="31" text-anchor="middle">Redis</text>
+<rect class="c" x="580" y="8" width="120" height="36" rx="8"/><text x="640" y="31" text-anchor="middle">User B</text>
+<path class="life" d="M120 44V275M380 44V275M640 44V275"/>
+<path class="l" d="M120 80H380"/><text class="s" x="250" y="72" text-anchor="middle">A: SET NX EX 300 (OK)</text>
+<text class="s" x="388" y="118">5 min ho gaye, TTL se key gayi</text>
+<path class="l" d="M640 160H380"/><text class="s" x="510" y="152" text-anchor="middle">B: SET NX (OK)</text>
+<path class="bad" d="M120 205H380"/><text class="s badt" x="250" y="197" text-anchor="middle">A (late): DEL, token check nahi</text>
+<text class="s badt" x="388" y="240">B ka lock hat gaya! Double booking ka khatra</text>
+</svg></figure>
+<p><b>Fix:</b> delete karne se pehle check karo ki value <b>meri token</b> hai ya nahi. Check aur delete <b>ek atomic Lua script</b> mein karo:</p>
+<pre>if redis.call("get", KEYS[1]) == ARGV[1] then
+    return redis.call("del", KEYS[1])
+else
+    return 0
+end</pre>
+<h3>Galti 2: Lock expire ho gaya par payment success ho gayi</h3>
+<p>Agar payment 5 min ke baad success hui, toh seat kisi aur ko mil chuki ho sakti hai. Fix 3 layers mein:</p>
+<ul>
+<li>Booking confirm karne se pehle check karo ki lock <b>abhi bhi mera hai</b> ya nahi.</li>
+<li>Payment shuru hone par TTL thoda <b>extend</b> kar sakte ho.</li>
+<li><b>Database mein unique constraint</b> <code>(show_id, seat_id)</code> lagao. Ye <b>last safety net</b> hai: Redis galat bhi ho jaaye toh DB duplicate booking reject kar dega.</li>
+</ul>
+<p>Agar lock ja chuka hai aur payment ho chuki hai, toh <b>refund</b> flow chalao.</p>
+
+<h2>8. Redis aur Database ka role</h2>
+<div class="tw"><table>
+<tr><th></th><th>Redis</th><th>Database</th></tr>
+<tr><td>Kaam</td><td><b>Temporary</b> hold (LOCKED)</td><td><b>Permanent</b> record (BOOKED)</td></tr>
+<tr><td>Speed</td><td>Bahut fast</td><td>Slower</td></tr>
+<tr><td>Data jaaye toh</td><td>Koi baat nahi, TTL se wese bhi jaata</td><td>Nahi jaana chahiye</td></tr>
+</table></div>
+<p><b>Source of truth Database hai.</b> Redis sirf "abhi koi seat pakad ke baitha hai" batata hai.</p>
+<figure class="fig"><svg viewBox="0 0 760 310" role="img" aria-label="Architecture: users, load balancer, app servers, Redis, database and payment gateway">
+<rect class="c" x="8" y="130" width="110" height="46" rx="8"/><text x="63" y="157" text-anchor="middle">Users</text>
+<rect class="b" x="148" y="130" width="110" height="46" rx="8"/><text x="203" y="157" text-anchor="middle">Load Balancer</text>
+<rect class="b" x="288" y="40" width="110" height="46" rx="8"/><text x="343" y="67" text-anchor="middle">Server 1</text>
+<rect class="b" x="288" y="130" width="110" height="46" rx="8"/><text x="343" y="157" text-anchor="middle">Server 2</text>
+<rect class="b" x="288" y="220" width="110" height="46" rx="8"/><text x="343" y="247" text-anchor="middle">Server 3</text>
+<rect class="k" x="548" y="50" width="200" height="60" rx="8"/><text x="648" y="75" text-anchor="middle">Redis</text><text class="s" x="648" y="93" text-anchor="middle">temporary lock + TTL</text>
+<rect class="st" x="548" y="150" width="200" height="60" rx="8"/><text x="648" y="175" text-anchor="middle">Database</text><text class="s" x="648" y="193" text-anchor="middle">BOOKED · unique constraint</text>
+<rect class="c" x="548" y="250" width="200" height="46" rx="8"/><text x="648" y="277" text-anchor="middle">Payment Gateway</text>
+<path class="l" d="M118 153H148M258 153H273V63H288M258 153H288M258 153H273V243H288"/>
+<path class="l" d="M398 63H423M398 153H423M398 243H423M423 63V273M423 80H548M423 180H548M423 273H548"/>
+</svg><figcaption>Saare servers ek hi Redis aur ek hi Database dekhte hain, isliye lock sabke liye common hai.</figcaption></figure>
+
+<h2>9. Interview mein bolne wala answer</h2>
+<div class="key"><h3 style="margin-top:0">Ye bolo ⭐⭐⭐⭐⭐</h3><p>Single machine par per-seat mutex kaam karta hai, par multiple servers ki memory alag hoti hai, isliye humein distributed lock chahiye. Hum Redis mein har seat ke liye ek key banate hain: <code>SET lock:show:seat &lt;token&gt; NX EX 300</code>. <b>NX</b> se atomicity milti hai, yaani sirf ek user ko lock milta hai. <b>EX 300</b> se 5 minute ka TTL lagta hai, toh user app band kar de toh bhi seat apne aap free ho jaati hai. Multiple seats ko sorted order mein lete hain aur ek bhi fail ho toh baaki release kar dete hain. Lock release token check ke saath Lua script se karte hain. Payment success par booking database mein save hoti hai, jahan <code>(show_id, seat_id)</code> par unique constraint final safety deta hai.</p></div>
+
+<h2>10. Aur aage poochh sakte hain</h2>
+<div class="q"><p><b>Redis down ho jaaye toh?</b> Redis Sentinel ya Cluster se replicas rakhte hain. Failover mein lock kho bhi jaaye, toh DB constraint double booking rok deta hai.</p></div>
+<div class="q"><p><b>Redlock kya hai?</b> Multiple independent Redis nodes par lock lene ka algorithm. Iski safety par industry mein bahas hoti hai, isliye interview mein "DB constraint bhi lagate hain" bolna safe rehta hai.</p></div>
+<div class="q"><p><b>Lock ke bajaye DB hi use karein toh?</b> Ho sakta hai (<code>SELECT ... FOR UPDATE</code> ya optimistic locking), par high traffic mein Redis zyada fast hai.</p></div>
+</main>
+</body>
+</html>

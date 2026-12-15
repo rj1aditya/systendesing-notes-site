@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Order Book and Matching Engine: Revision</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<style>pre{background:#0f172a!important;color:#e2e8f0!important;border-left:4px solid #a78bfa;border-radius:10px;padding:.8rem 1rem;overflow-x:auto}.tc{color:#64748b;font-style:italic}.tk{color:#f472b6;font-weight:600}.tt{color:#22d3ee}.tn{color:#fb923c}:not(pre)>code{background:#7c3aed1f;color:#7c3aed;padding:.05rem .35rem;border-radius:5px}h2{padding:.35rem .7rem;border-left:6px solid var(--qc,#7c3aed);border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--qc,#7c3aed) 18%,transparent),transparent)}h2:nth-of-type(6n+1){--qc:#2563eb}h2:nth-of-type(6n+2){--qc:#ea580c}h2:nth-of-type(6n+3){--qc:#0d9488}h2:nth-of-type(6n+4){--qc:#7c3aed}h2:nth-of-type(6n+5){--qc:#db2777}h2:nth-of-type(6n+6){--qc:#4f46e5}th{background:color-mix(in srgb,#7c3aed 18%,transparent)}@media (prefers-color-scheme:dark){:root:not([data-theme='light']) :not(pre)>code{color:#c4b5fd}}:root[data-theme='dark'] :not(pre)>code{color:#c4b5fd}</style>
+<h1>Order Book and Matching Engine: Revision</h1>
+<p class="sub">Exchange Trading Platform · data structures and classes from your System Design notes (Matching Engine LLD)</p>
+<p class="lead">Your notes design a <b>stock exchange</b> (like NSE or NASDAQ), not a broker. The matching engine keeps every <b>active order in RAM</b>, one order book per symbol, and runs on <b>one thread</b>. This page has the structure drawn out and the code exactly as it is in your notes.</p>
+
+<h2>1. Big picture: who owns what</h2>
+<figure class="fig"><svg viewBox="0 0 760 470" role="img" aria-label="MatchingEngine owns orderBooks and orderIndex; each OrderBook has buy and sell maps of PriceLevel; each PriceLevel holds a doubly linked list of Orders">
+<rect class="k" x="230" y="14" width="300" height="62" rx="8"/><text x="380" y="38" text-anchor="middle">MatchingEngine</text><text class="s" x="380" y="56" text-anchor="middle">brain of the exchange · one thread</text>
+<rect class="b" x="60" y="120" width="280" height="46" rx="8"/><text x="200" y="141" text-anchor="middle">orderBooks</text><text class="s" x="200" y="156" text-anchor="middle">unordered_map&lt;Symbol, OrderBook&gt;</text>
+<rect class="b" x="420" y="120" width="280" height="46" rx="8"/><text x="560" y="141" text-anchor="middle">orderIndex</text><text class="s" x="560" y="156" text-anchor="middle">unordered_map&lt;OrderId, OrderLocation&gt;</text>
+<path class="l" d="M300 76V98H200V120"/><path class="l" d="M460 76V98H560V120"/>
+<rect class="b" x="60" y="210" width="280" height="46" rx="8"/><text x="200" y="231" text-anchor="middle">OrderBook (one symbol)</text><text class="s" x="200" y="246" text-anchor="middle">symbol</text>
+<rect class="c" x="420" y="210" width="280" height="46" rx="8"/><text x="560" y="231" text-anchor="middle">OrderLocation</text><text class="s" x="560" y="246" text-anchor="middle">Order* order · OrderBook* orderBook</text>
+<path class="l" d="M200 166V210"/><path class="l" d="M560 166V210"/>
+<rect class="st" x="20" y="300" width="240" height="60" rx="8"/><text x="140" y="322" text-anchor="middle">buyBook</text><text class="s" x="140" y="338" text-anchor="middle">map&lt;Price, PriceLevel&gt;</text><text class="s" x="140" y="352" text-anchor="middle">best bid = rbegin()</text>
+<rect class="st" x="280" y="300" width="240" height="60" rx="8"/><text x="400" y="322" text-anchor="middle">sellBook</text><text class="s" x="400" y="338" text-anchor="middle">map&lt;Price, PriceLevel&gt;</text><text class="s" x="400" y="352" text-anchor="middle">best ask = begin()</text>
+<path class="l" d="M150 256V280H140V300"/><path class="l" d="M250 256V280H400V300"/>
+<rect class="k" x="110" y="395" width="300" height="46" rx="8"/><text x="260" y="416" text-anchor="middle">PriceLevel</text><text class="s" x="260" y="431" text-anchor="middle">price · head · tail · orderCount · totalQuantity</text>
+<path class="l" d="M140 360V395"/><path class="l" d="M400 360V395"/>
+<rect class="b" x="440" y="390" width="310" height="56" rx="8"/><text x="595" y="410" text-anchor="middle">Order (doubly linked list node)</text><text class="s" x="595" y="426" text-anchor="middle">id · symbol · side · price · timestamp</text><text class="s" x="595" y="440" text-anchor="middle">originalQty · remainingQty · prev · next · PriceLevel*</text>
+<path class="l" d="M410 418H440"/>
+<path class="ld" d="M600 256V390"/><text class="s" x="608" y="330">O(1) cancel via pointer</text>
+</svg><figcaption>Red-black tree = std::map (price levels, sorted). Linked list = Order prev/next (FIFO inside one price). Hash map = orderIndex (cancel and modify by OrderId only).</figcaption></figure>
+
+<h2>2. A real order book, drawn</h2>
+<figure class="fig"><svg viewBox="0 0 760 260" role="img" aria-label="Example book: buy side with prices 100, 99, 98 and sell side with prices 101, 102, 103, each price holding a FIFO chain of orders">
+<text class="s" x="190" y="20" text-anchor="middle">BUY book: highest price first (best bid = 100)</text><text class="s" x="570" y="20" text-anchor="middle">SELL book: lowest price first (best ask = 101)</text>
+<rect class="k" x="20" y="40" width="70" height="40" rx="8"/><text x="55" y="65" text-anchor="middle">₹100</text>
+<rect class="b" x="120" y="40" width="70" height="40" rx="8"/><text x="155" y="65" text-anchor="middle">A</text><rect class="b" x="220" y="40" width="70" height="40" rx="8"/><text x="255" y="65" text-anchor="middle">B</text>
+<path class="l" d="M90 60H120M190 60H220"/>
+<rect class="k" x="20" y="110" width="70" height="40" rx="8"/><text x="55" y="135" text-anchor="middle">₹99</text>
+<rect class="b" x="120" y="110" width="70" height="40" rx="8"/><text x="155" y="135" text-anchor="middle">C</text><path class="l" d="M90 130H120"/>
+<rect class="k" x="20" y="180" width="70" height="40" rx="8"/><text x="55" y="205" text-anchor="middle">₹98</text>
+<rect class="b" x="120" y="180" width="70" height="40" rx="8"/><text x="155" y="205" text-anchor="middle">D</text><path class="l" d="M90 200H120"/>
+<rect class="k" x="400" y="40" width="70" height="40" rx="8"/><text x="435" y="65" text-anchor="middle">₹101</text>
+<rect class="b" x="500" y="40" width="70" height="40" rx="8"/><text x="535" y="65" text-anchor="middle">X</text><rect class="b" x="600" y="40" width="70" height="40" rx="8"/><text x="635" y="65" text-anchor="middle">Y</text>
+<path class="l" d="M470 60H500M570 60H600"/>
+<rect class="k" x="400" y="110" width="70" height="40" rx="8"/><text x="435" y="135" text-anchor="middle">₹102</text>
+<rect class="b" x="500" y="110" width="70" height="40" rx="8"/><text x="535" y="135" text-anchor="middle">Z</text><path class="l" d="M470 130H500"/>
+<rect class="k" x="400" y="180" width="70" height="40" rx="8"/><text x="435" y="205" text-anchor="middle">₹103</text>
+<rect class="b" x="500" y="180" width="70" height="40" rx="8"/><text x="535" y="205" text-anchor="middle">P</text><path class="l" d="M470 200H500"/>
+<text class="s" x="380" y="248" text-anchor="middle">Each ₹ box = PriceLevel (a tree node). Orders in a chain = FIFO: left (head) is the oldest, right (tail) is the newest.</text>
+</svg><figcaption>A resting book never has best bid at or above best ask, because those orders would already have traded. The prices here are only an example.</figcaption></figure>
+<p><b>Example:</b> a new <code>BUY 150 @101</code> arrives. It crosses the best ask (101), so it matches X then Y (FIFO) at <b>101</b>, which is the resting order's price. Anything left becomes a resting order in the buy book.</p>
+
+<h2>3. The code from your notes</h2>
+<p>Your notes contain the <b>class fields</b> only. The methods are described as flows (section 4), not written as code. Below is the code exactly as in your notes, in dependency order. In your notes <code>OrderLocation</code> comes after <code>MatchingEngine</code>, but it must be declared before it to compile. The types <code>Price</code>, <code>Symbol</code>, <code>OrderId</code>, <code>Quantity</code>, <code>Timestamp</code> and <code>Side</code> are used in the notes without definitions.</p>
+<pre>class Order
+{
+   OrderId id;
+   Symbol symbol;
+   Side side;        // BUY / SELL
+   Price price;
+   Quantity originalQuantity;
+   Quantity remainingQuantity;
+   Timestamp timestamp;
+   Order* prev;
+   Order* next;
+   PriceLevel* priceLevel;
+};
+
+class PriceLevel
+{
+   Price price;
+
+   Order* head;
+
+   Order* tail;
+
+   int orderCount;
+
+   Quantity totalQuantity;
+};
+
+class OrderBook
+{
+   Symbol symbol;
+
+   std::map&lt;Price, PriceLevel&gt; buyBook;
+
+   std::map&lt;Price, PriceLevel&gt; sellBook;
+};
+
+struct OrderLocation        // in the notes this comes after MatchingEngine
+{
+   Order* order;
+
+   OrderBook* orderBook;
+};
+
+class MatchingEngine
+{
+   unordered_map&lt;Symbol, OrderBook&gt; orderBooks;
+
+   unordered_map&lt;OrderId, OrderLocation&gt; orderIndex;
+};</pre>
+
+<h2>4. APIs from your notes (flows, no code)</h2>
+<div class="tw"><table>
+<tr><th>API</th><th>Who can call</th><th>Flow in your notes</th></tr>
+<tr><td><code>addOrder()</code></td><td>Public</td><td>Find OrderBook, run matching, if quantity remains insert it, update the HashMap</td></tr>
+<tr><td><code>cancelOrder()</code></td><td>Public</td><td>HashMap lookup gives Order*, remove from the linked list, update PriceLevel, delete the PriceLevel if empty, delete the HashMap entry</td></tr>
+<tr><td><code>modifyOrder()</code></td><td>Public</td><td>Always cancel + treat as a new order (a price change loses time priority)</td></tr>
+<tr><td><code>matchOrder()</code></td><td>Private</td><td>Only called from <code>addOrder()</code></td></tr>
+<tr><td><code>executeTrade()</code></td><td>Private</td><td>Reduce quantities, update totalQuantity and orderCount, remove exhausted orders; later it can create trade events, execution reports and journal events</td></tr>
+</table></div>
+<p><b>Matching steps:</b> find the OrderBook, check the opposite book, take the best price (<code>begin()</code> for sells, <code>rbegin()</code> for buys), match if the prices cross (BUY price at or above ASK), match FIFO from the head, stop when the incoming quantity is 0. A limit order's remainder rests in the book. A market order's remainder is cancelled.</p>
+
+<h2>5. Design decisions in your notes</h2>
+<div class="tw"><table>
+<tr><th>Decision</th><th>Reason in your notes</th></tr>
+<tr><td>One OrderBook per symbol</td><td>Books of different symbols never interact</td></tr>
+<tr><td>Red-black tree (<code>std::map</code>) for price levels</td><td>Keeps prices sorted; insert and delete are O(log N)</td></tr>
+<tr><td>Doubly linked list per price</td><td>FIFO order, and O(1) delete because each order has prev and next</td></tr>
+<tr><td><code>PriceLevel*</code> inside Order</td><td>Cancel does not need to search the tree</td></tr>
+<tr><td>One <b>global</b> <code>orderIndex</code> in MatchingEngine</td><td>Cancel and modify arrive with only an OrderId, not a symbol, so searching every book would be slow</td></tr>
+<tr><td>No <code>bestBid</code> / <code>bestAsk</code> pointers</td><td><code>begin()</code> and <code>rbegin()</code> are already O(1); avoids extra state</td></tr>
+<tr><td>No <code>OrderStatus</code> in Order</td><td>The engine keeps only active orders; status belongs to OMS, database and execution reports</td></tr>
+<tr><td>No separate LinkedList class</td><td>Order has prev/next, so PriceLevel needs only head and tail (like an LRU cache)</td></tr>
+<tr><td><code>totalQuantity</code> in PriceLevel</td><td>Market depth in O(1), without walking the list</td></tr>
+<tr><td>One thread per matching engine</td><td>Avoids races (two threads selling the same 100 shares); mutexes add contention and latency</td></tr>
+</table></div>
+
+<h2>6. Rules to remember</h2>
+<ul>
+<li>Price has higher priority than time. Inside one price, it is FIFO.</li>
+<li>A trade happens at the <b>resting order's price</b>.</li>
+<li>Market orders never rest in the book (they have no price). Limit orders can.</li>
+<li>Modify (price change) = cancel + new order, and it must run matching again, because it may cross at once.</li>
+<li>Quantity-only decrease usually keeps time priority.</li>
+</ul>
+<div class="tw"><table>
+<tr><th>Operation</th><th>Complexity</th></tr>
+<tr><td>Best bid, best ask, match the best order, hash lookup</td><td>O(1)</td></tr>
+<tr><td>Insert at an existing price level, cancel order</td><td>O(1)</td></tr>
+<tr><td>Insert a new price level, remove an empty price level</td><td>O(log N)</td></tr>
+</table></div>
+</main>
+<script>(function(){function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}var re=/(\/\/.*)|\b(class|struct)\b|\b([A-Z][A-Za-z0-9_]*)\b|\b(\d+)\b/g;document.querySelectorAll('pre').forEach(function(pre){pre.innerHTML=esc(pre.textContent).replace(re,function(m,c,k,t,n){var cl=c?'tc':k?'tk':t?'tt':'tn';return '<span class="'+cl+'">'+m+'</span>';});});})();</script>
+</body>
+</html>
