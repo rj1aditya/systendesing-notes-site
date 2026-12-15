@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Publish HTML Notes with GitHub Pages: Guide</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<style>pre{background:#0f172a!important;color:#e2e8f0!important;border-left:4px solid #a78bfa;border-radius:10px;padding:.8rem 1rem;overflow-x:auto}:not(pre)>code{background:#7c3aed1f;color:#7c3aed;padding:.05rem .35rem;border-radius:5px}h2{padding:.35rem .7rem;border-left:6px solid var(--qc,#7c3aed);border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--qc,#7c3aed) 18%,transparent),transparent)}h2:nth-of-type(6n+1){--qc:#2563eb}h2:nth-of-type(6n+2){--qc:#ea580c}h2:nth-of-type(6n+3){--qc:#0d9488}h2:nth-of-type(6n+4){--qc:#7c3aed}h2:nth-of-type(6n+5){--qc:#db2777}h2:nth-of-type(6n+6){--qc:#4f46e5}th{background:color-mix(in srgb,#7c3aed 18%,transparent)}@media (prefers-color-scheme:dark){:root:not([data-theme='light']) :not(pre)>code{color:#c4b5fd}}:root[data-theme='dark'] :not(pre)>code{color:#c4b5fd}</style>
+<h1>Publish HTML Notes with GitHub Pages</h1>
+<p class="sub">Free · open from any device · formatting stays exactly the same</p>
+<p class="lead">This guide records how my notes site was set up, and how to add a new note later. My site: <code>https://rj1aditya.github.io/systendesing-notes-site/</code></p>
+
+<h2>1. How it works</h2>
+<figure class="fig"><svg viewBox="0 0 760 120" role="img" aria-label="Local notes folder, git push, GitHub repo, GitHub Pages build, site URL on any device">
+<rect class="c" x="8" y="30" width="150" height="50" rx="8"/><text x="83" y="52" text-anchor="middle">Local folder</text><text class="s" x="83" y="68" text-anchor="middle">my .html notes</text>
+<rect class="b" x="205" y="30" width="150" height="50" rx="8"/><text x="280" y="52" text-anchor="middle">GitHub repo</text><text class="s" x="280" y="68" text-anchor="middle">public, branch main</text>
+<rect class="k" x="402" y="30" width="150" height="50" rx="8"/><text x="477" y="52" text-anchor="middle">GitHub Pages</text><text class="s" x="477" y="68" text-anchor="middle">builds the site</text>
+<rect class="st" x="599" y="30" width="150" height="50" rx="8"/><text x="674" y="52" text-anchor="middle">Any device</text><text class="s" x="674" y="68" text-anchor="middle">open the URL</text>
+<path class="l" d="M158 55H205M355 55H402M552 55H599"/>
+<text class="s" x="181" y="48" text-anchor="middle">git push</text><text class="s" x="378" y="48" text-anchor="middle">auto</text><text class="s" x="575" y="48" text-anchor="middle">browser</text>
+</svg></figure>
+<p>Notes are plain HTML files. GitHub Pages serves them as a website, so the colors, diagrams and code blocks look the same everywhere. <code>index.html</code> is the home page with links to all notes.</p>
+
+<h2>2. What you need (all free)</h2>
+<ul>
+<li>A GitHub account (free).</li>
+<li><code>git</code> and <code>python3</code> on your computer (both are on a Mac).</li>
+<li>A <b>public</b> repo. On GitHub Free, GitHub Pages works only for public repos.</li>
+</ul>
+
+<h2>3. One-time setup</h2>
+<ol>
+<li><b>Create a public repo</b> on GitHub (mine: <code>systendesing-notes-site</code>) and clone it, or use your existing folder connected to it.</li>
+<li><b>Put all note files</b> (<code>.html</code>) in the repo folder. Also put <code>make_index.py</code> and <code>add.py</code> there.</li>
+<li><b>Create the home page</b> (also creates an empty <code>.nojekyll</code> file):
+<pre>cd /Users/rj1aditya/Desktop/T1/system_desing_notes
+python3 make_index.py</pre></li>
+<li><b>Push everything:</b>
+<pre>git add .
+git commit -m "Add notes"
+git push</pre></li>
+<li><b>Turn on Pages:</b> in the repo go to <b>Settings → Pages</b>. Under <b>Build and deployment</b> choose <b>Deploy from a branch</b>, branch <code>main</code>, folder <code>/ (root)</code>, then Save. Leave <b>Custom domain</b> empty.</li>
+<li><b>Open the site</b> after a few minutes: <code>https://&lt;username&gt;.github.io/&lt;repo-name&gt;/</code></li>
+</ol>
+
+<h2>4. Add a new note later (the easy way)</h2>
+<p>Run <code>add.py</code> inside the repo folder, with the new file name:</p>
+<pre>cd /Users/rj1aditya/Desktop/T1/system_desing_notes
+python3 add.py my_new_note.html</pre>
+<p>It does these steps for you:</p>
+<ol>
+<li>Copies the file into the repo folder if it is somewhere else (for example Downloads).</li>
+<li>Adds a link to <code>index.html</code>. The link name is the note's <code>&lt;title&gt;</code>.</li>
+<li>Runs <code>git add</code>, <code>git commit</code> and <code>git push</code>.</li>
+</ol>
+<div class="tw"><table>
+<tr><th>Command</th><th>Meaning</th></tr>
+<tr><td><code>python3 add.py note.html</code></td><td>Add one note and publish</td></tr>
+<tr><td><code>python3 add.py a.html b.html</code></td><td>Add several notes at once</td></tr>
+<tr><td><code>python3 add.py ~/Downloads/note.html</code></td><td>Copy a file from another folder, then add it</td></tr>
+<tr><td><code>python3 add.py note.html --no-git</code></td><td>Only update <code>index.html</code>, push later yourself</td></tr>
+</table></div>
+<p>New notes are added at the end of the list in their folder. A note in a subfolder gets its own section. If the note is already in the index, <code>add.py</code> only pushes the updated file.</p>
+
+<h2>5. Change an existing note</h2>
+<ul>
+<li>Edit the file on your computer, then run <code>python3 add.py that_note.html</code>. It is already in the index, so it just pushes the new version.</li>
+<li>Or edit in the browser: open the repo on GitHub and press <code>.</code> (VS Code in the browser), edit, and commit.</li>
+<li>To rebuild the whole index from scratch (sorted by title): <code>python3 make_index.py</code>, then <code>git add . ; git commit ; git push</code>.</li>
+</ul>
+
+<h2>6. Problems and fixes</h2>
+<div class="tw"><table>
+<tr><th>Problem</th><th>Reason and fix</th></tr>
+<tr><td>Red warning "domain is unverified" in account settings</td><td>A custom domain was added by mistake. It is not needed. Delete it from the <b>Verified domains</b> list (the <code>...</code> menu).</td></tr>
+<tr><td>Site does not open at the normal address</td><td>The repo Pages settings has a Custom domain, or the repo has a <code>CNAME</code> file. Clear the custom domain and delete <code>CNAME</code>.</td></tr>
+<tr><td>Home page opens, but a note gives 404</td><td>The note file was not pushed. Run <code>git status</code>, then <code>git add</code> the file, commit and push (or use <code>add.py</code>).</td></tr>
+<tr><td>Changes are not visible</td><td>Wait a few minutes (up to about 10), check the repo <b>Actions</b> tab for a green tick, then hard refresh (Cmd+Shift+R) or use a private window.</td></tr>
+<tr><td>Home page says 0 notes</td><td>No <code>.html</code> files were in the folder when you ran <code>make_index.py</code>. Check with <code>ls *.html</code>.</td></tr>
+<tr><td>Push fails or is rejected</td><td>Run <code>git pull --rebase</code>, then <code>git push</code>.</td></tr>
+</table></div>
+
+<h2>7. Privacy (important)</h2>
+<ul>
+<li>The repo and the site are <b>public</b>. Anyone with the link can read the notes, even though search engines should not list them (the index has a noindex tag).</li>
+<li>Never add company, office or personal confidential information.</li>
+<li>If a repo is made public later, its <b>full git history</b> becomes public too.</li>
+<li>For password protection at no cost, encrypt pages with a tool like StaticCrypt before publishing (check its docs).</li>
+</ul>
+
+<h2>8. Files in the repo</h2>
+<div class="tw"><table>
+<tr><th>File</th><th>Purpose</th></tr>
+<tr><td><code>*.html</code> notes</td><td>The notes themselves</td></tr>
+<tr><td><code>index.html</code></td><td>Home page with search and links to all notes</td></tr>
+<tr><td><code>.nojekyll</code></td><td>Tells GitHub to publish files as they are</td></tr>
+<tr><td><code>make_index.py</code></td><td>Builds <code>index.html</code> from all notes (use once, or to rebuild)</td></tr>
+<tr><td><code>add.py</code></td><td>Adds new notes to the index and pushes them</td></tr>
+<tr><td><code>README.md</code></td><td>Repo description (optional)</td></tr>
+</table></div>
+<div class="key"><h3 style="margin-top:0">Daily routine</h3><p><b>New note: <code>python3 add.py note.html</code>. That is all.</b></p></div>
+</main>
+</body>
+</html>
