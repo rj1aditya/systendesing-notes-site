@@ -1,0 +1,2 @@
+to add new html in index.html, run following commands in the terminal 
+>>python3 add.py file.html [it will add the file in index and push in the github page]
