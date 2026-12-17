@@ -171,7 +171,27 @@ svg .fut{stroke-dasharray:4 3}
 <li><b>App merge:</b> for example, a shopping cart keeps the union of items.</li>
 </ul>
 
-<h2>9. PACELC: the complete picture</h2>
+<h2>9. Glossary: replication factor, consistency level, quorum</h2>
+<h3>Replication factor (RF)</h3>
+<p><b>How many copies of each piece of data are stored.</b> In the quorum section above, this is <b>N</b>. RF = 3 means every row lives on 3 different nodes (the <b>replicas</b>). It is a storage setting, usually set once per table or keyspace. More copies means safer data and more read capacity, but more storage and more write work.</p>
+<h3>Consistency level (CL)</h3>
+<p><b>How many replicas must answer one request before it counts as done.</b> It is a <b>per-request</b> setting, so you can choose it again for every read and write. Example for RF = 3 in Cassandra:</p>
+<div class='tw'><table><tr><th>Level</th><th>Replicas that must respond</th><th>Meaning</th></tr><tr><td><code>ONE</code></td><td>1</td><td>Fastest and always available, but data can be stale</td></tr><tr><td><code>QUORUM</code></td><td>2 (majority)</td><td>Balanced</td></tr><tr><td><code>ALL</code></td><td>3</td><td>Strongest, but it fails if any replica is down</td></tr></table></div>
+<p><b>Same idea, different names:</b> Cassandra says consistency level. MongoDB says write concern and read concern (for example <code>majority</code>). DynamoDB has a simple option for a strongly consistent read.</p>
+<h3>Quorum</h3>
+<p><b>A quorum is the majority of the replicas.</b></p>
+<pre>quorum = floor(RF / 2) + 1</pre>
+<div class='tw'><table><tr><th>RF</th><th>Quorum</th><th>Replicas that can be down</th></tr><tr><td>3</td><td>2</td><td>1</td></tr><tr><td>4</td><td>3</td><td>1 (so 4 is no better than 3)</td></tr><tr><td>5</td><td>3</td><td>2</td></tr></table></div>
+<p>Use an <b>odd</b> RF, because an even number gives no extra safety. <b>Common mistake:</b> quorum depends on the replication factor, not on the number of nodes in the cluster. In a 10-node cluster with RF = 3, quorum is 2, not 6.</p>
+<p><b>Why a majority?</b> Any two majorities share at least one node. So a read quorum always meets the latest write quorum. Also, two sides of a partition cannot both have a majority, which prevents split brain.</p>
+<h3>How they work together: RF = 3, write at QUORUM</h3>
+<figure class='fig'><svg viewBox='0 0 760 260' role='img' aria-label='Write with replication factor 3 at quorum: two replicas acknowledge and the coordinator replies success'><rect class='c' x='8' y='105' width='110' height='46' rx='8'/><text x='63' y='132' text-anchor='middle'>Client</text><rect class='k' x='170' y='105' width='130' height='46' rx='8'/><text x='235' y='126' text-anchor='middle'>Coordinator</text><text class='s' x='235' y='141' text-anchor='middle'>CL = QUORUM</text><rect class='st' x='400' y='20' width='170' height='46' rx='8'/><text x='485' y='41' text-anchor='middle'>Replica 1</text><text class='s' x='485' y='56' text-anchor='middle'>ack received</text><rect class='st' x='400' y='105' width='170' height='46' rx='8'/><text x='485' y='126' text-anchor='middle'>Replica 2</text><text class='s' x='485' y='141' text-anchor='middle'>ack received</text><rect class='b' x='400' y='190' width='170' height='46' rx='8'/><text x='485' y='211' text-anchor='middle'>Replica 3</text><text class='s' x='485' y='226' text-anchor='middle'>slow or down: gets it later</text><rect class='st' x='610' y='105' width='140' height='46' rx='8'/><text x='680' y='126' text-anchor='middle'>Reply: success</text><text class='s' x='680' y='141' text-anchor='middle'>2 of 3 acks = quorum</text><path class='l flow' d='M118 128H170'/><path class='l flow' d='M300 128H340V43H400'/><path class='l flow' d='M300 128H400'/><path class='ld' d='M300 128H340V213H400'/><path class='l flow' d='M570 43H590V128H610'/><path class='l flow' d='M570 128H610'/></svg><figcaption>The coordinator replies after 2 acks. The slow replica catches up later (hinted handoff or repair).</figcaption></figure>
+<p>If you also <b>read at QUORUM</b>, then R + W = 2 + 2 = 4, which is more than RF = 3, so every read sees the latest write. This is strong consistency. In contrast, <code>ONE</code> + <code>ONE</code> gives eventual consistency.</p>
+<h3>Other jargon</h3>
+<div class='tw'><table><tr><th>Term</th><th>Simple meaning</th></tr><tr><td><b>Replica</b></td><td>One copy of the data on one node</td></tr><tr><td><b>Replication vs sharding</b></td><td>Replication = the same data copied to many nodes (safety). Sharding = different data on different nodes (scale). Most systems use both.</td></tr><tr><td><b>Leader and follower</b> (primary and secondary)</td><td>The leader takes the writes, and followers copy them</td></tr><tr><td><b>Sync vs async replication</b></td><td>Sync = the write waits for copies (safer, slower). Async = reply first, copy later (faster, can lose data on a crash).</td></tr><tr><td><b>Replication lag</b></td><td>The delay before a follower gets a write. It is why follower reads can be stale.</td></tr><tr><td><b>Tunable consistency</b></td><td>You choose the consistency level per request, trading speed for correctness</td></tr><tr><td><b>Linearizability</b></td><td>The strongest consistency: it behaves as if there is one copy and all operations happen in one order. This is the C in CAP.</td></tr><tr><td><b>Read repair</b></td><td>On a read, if replicas disagree, the system fixes the stale ones</td></tr><tr><td><b>Hinted handoff</b></td><td>If a replica is down, another node keeps the write as a hint and delivers it when the replica returns</td></tr><tr><td><b>Anti-entropy</b></td><td>A background process that compares replicas and fixes differences</td></tr><tr><td><b>Split brain</b></td><td>Two sides of a partition both think they are the leader and accept writes</td></tr><tr><td><b>Fencing token or lease</b></td><td>A rising number or a timed permission that stops an old leader from writing after a new one is chosen</td></tr></table></div>
+<p class='say'><b>Remember in one line:</b> replication factor = how many copies exist. Consistency level = how many copies must agree for this request. Quorum = the majority of the copies.</p>
+
+<h2>10. PACELC: the complete picture</h2>
 <p>CAP says nothing about normal times. <b>PACELC</b> adds it: if there is a <b>P</b>artition, choose <b>A</b>vailability or <b>C</b>onsistency; <b>E</b>lse (normal time), choose <b>L</b>atency or <b>C</b>onsistency. Waiting for all copies to confirm makes writes slower, even when nothing is broken.</p>
 <div class="tw"><table>
 <tr><th>Type</th><th>Meaning</th><th>Commonly classified examples</th></tr>
@@ -179,7 +199,7 @@ svg .fut{stroke-dasharray:4 3}
 <tr><td>PC / EC</td><td>Consistent in both cases</td><td>HBase, Spanner</td></tr>
 </table></div>
 
-<h2>10. How to choose</h2>
+<h2>11. How to choose</h2>
 <div class="tw"><table>
 <tr><th>Use case</th><th>Choose</th><th>Why</th></tr>
 <tr><td>Payments, bank balance</td><td>CP</td><td>A wrong number is worse than an error</td></tr>
@@ -191,7 +211,7 @@ svg .fut{stroke-dasharray:4 3}
 </table></div>
 <p>One product often uses both. In BookMyShow, browsing movies is AP (cached, stale is fine), while locking and booking a seat is CP.</p>
 
-<h2>11. Interview questions and answers</h2>
+<h2>12. Interview questions and answers</h2>
 <div class="q"><p><b>Q1. State the CAP theorem.</b></p><p>In a distributed data store, when a network partition happens, you must choose between Consistency (every read gets the latest write or an error) and Availability (every request to a working node gets a non-error answer). P means the system keeps working when messages between nodes are lost.</p></div>
 <div class="q"><p><b>Q2. Why can't you have all three?</b></p><p>Cut the link between nodes A and B. A client writes to A, another client reads from B. B can return old data (not consistent) or refuse (not available). It cannot know the new value.</p></div>
 <div class="q"><p><b>Q3. Is "pick 2 of 3" correct?</b></p><p>It is misleading. Partitions will happen, so P is not a choice. The real choice is C or A, and only during a partition. With a healthy network you can have both.</p></div>
@@ -211,7 +231,7 @@ svg .fut{stroke-dasharray:4 3}
 <div class="q"><p><b>Q17. How does CAP apply to leader-follower replication?</b></p><p>Reads from followers can be stale because of asynchronous replication, so reads choose availability and speed. For read-your-writes, read from the leader right after a write. A failover can lose the latest writes if replication was async.</p></div>
 <div class="q"><p><b>Q18. Does CAP talk about latency?</b></p><p>No, PACELC does. Also, a response that is very slow is often treated as unavailable because clients time out.</p></div>
 
-<h2>12. Things you must know</h2>
+<h2>13. Things you must know</h2>
 <ul>
 <li>P is not optional. The real choice is C or A, during a partition only.</li>
 <li>CAP's C (linearizability) is not ACID's C, and CAP's A is not "uptime".</li>
