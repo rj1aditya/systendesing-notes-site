@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CAP Theorem: Complete Guide</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<style>:not(pre)>code{background:#7c3aed1f;color:#7c3aed;padding:.05rem .35rem;border-radius:5px}pre{background:#0f172a!important;color:#e2e8f0!important;border-left:4px solid #a78bfa;border-radius:10px;padding:.8rem 1rem;overflow-x:auto}h2{padding:.35rem .7rem;border-left:6px solid var(--qc,#7c3aed);border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--qc,#7c3aed) 18%,transparent),transparent)}h2:nth-of-type(6n+1){--qc:#2563eb}h2:nth-of-type(6n+2){--qc:#ea580c}h2:nth-of-type(6n+3){--qc:#0d9488}h2:nth-of-type(6n+4){--qc:#7c3aed}h2:nth-of-type(6n+5){--qc:#db2777}h2:nth-of-type(6n+6){--qc:#4f46e5}th{background:color-mix(in srgb,#7c3aed 18%,transparent)}.flow{stroke-dasharray:6 4;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-20}}@media (prefers-reduced-motion:reduce){.flow{animation:none}}.sim button,.sim label{font:inherit}.sim .bar{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}.sim button{padding:.5rem .8rem;border:1px solid #7c3aed;border-radius:8px;background:#7c3aed1f;color:inherit;cursor:pointer}.sim button:hover{background:#7c3aed40}.sim .mode{padding:.5rem .8rem;border:1px solid #6b7280;border-radius:8px}#log p{margin:.3rem 0;padding:.4rem .7rem;border-left:4px solid #6b7280;border-radius:6px;background:#6b72801a}#log p.ok{border-color:#16a34a;background:#16a34a1f}#log p.bad{border-color:#dc2626;background:#dc26261f}#log p.warn{border-color:#f59e0b;background:#f59e0b24}.say{background:#16a34a1f;border-left:4px solid #16a34a;padding:.5rem .8rem;border-radius:8px}@media (prefers-color-scheme:dark){:root:not([data-theme='light']) :not(pre)>code{color:#c4b5fd}}:root[data-theme='dark'] :not(pre)>code{color:#c4b5fd}</style>
+<h1>CAP Theorem: Complete Guide</h1>
+<p class="sub">Distributed systems · Consistency · Availability · Partition tolerance · Interview questions</p>
+<p class="lead">The CAP theorem explains a hard truth about systems with many machines: <b>when the network between machines breaks, you must choose between giving a correct answer and giving any answer.</b> This page explains it with simple examples, an interactive animation, and the interview questions with answers.</p>
+
+<h2>1. The three letters in simple words</h2>
+<div class="tw"><table>
+<tr><th>Letter</th><th>Meaning</th><th>Example</th></tr>
+<tr><td><b>C</b> Consistency</td><td>Every read returns the <b>latest write</b>, or an error. All users see the same data, as if there was one copy.</td><td>You change your balance on ATM 1, ATM 2 shows the new balance right away.</td></tr>
+<tr><td><b>A</b> Availability</td><td>Every request to a <b>working node</b> gets a <b>non-error answer</b>. The answer may be old.</td><td>ATM 2 always shows some balance, never "service down".</td></tr>
+<tr><td><b>P</b> Partition tolerance</td><td>The system keeps working even when <b>messages between nodes are lost or delayed</b> (network cut).</td><td>The link between two data centers fails, but both keep running.</td></tr>
+</table></div>
+<p><b>CAP theorem:</b> in a distributed data store, <b>during a network partition you can keep only one of C or A.</b></p>
+<div class="key"><h3 style="margin-top:0">The most important idea</h3><p><b>"Pick 2 out of 3" is misleading. Networks always fail eventually, so P is not optional. The real choice is C or A, and only while a partition is happening.</b> When the network is healthy, you can have both.</p></div>
+
+<h2>2. A simple story: two ATMs, one account</h2>
+<p>Your account has <b>₹100</b>. ATM-1 and ATM-2 each keep a copy of the balance and copy changes to each other. Now the link between them is cut (a partition). You try to withdraw <b>₹80 on ATM-1</b> and your friend tries <b>₹80 on ATM-2</b> from the same account.</p>
+<div class="tw"><table>
+<tr><th>Choice</th><th>What the bank does</th><th>Result</th></tr>
+<tr><td><b>CP</b> (consistency first)</td><td>ATM says: "Service unavailable, try later" because it cannot confirm with the other ATM.</td><td>The balance is always correct, but you got an error.</td></tr>
+<tr><td><b>AP</b> (availability first)</td><td>Both ATMs give ₹80 using their own copy.</td><td>Everyone is served, but the account is now <b>−₹60</b> until the copies sync.</td></tr>
+</table></div>
+<p>Banks usually prefer CP for money. A like counter on a social app would choose AP, because a slightly old number does no harm.</p>
+
+<h2>3. Why you cannot have all three (the proof idea)</h2>
+<ol>
+<li>There are two nodes, A and B, each with a copy of <code>X = 1</code>.</li>
+<li>The link between A and B is cut.</li>
+<li>A client writes <code>X = 2</code> to A. B cannot hear about it.</li>
+<li>Another client reads X from B. B has only two options: <b>answer X = 1</b> (old, so not consistent), or <b>refuse</b> (so not available).</li>
+</ol>
+<p>There is no third option, because B has no way to know the latest value. That is the whole theorem.</p>
+
+<h2>4. Try it: partition simulator (animated)</h2>
+<p>Two nodes keep a value <code>X</code>. Try: write to A, cut the network, write again, then read from B. Switch between <b>CP</b> and <b>AP</b> mode and compare.</p>
+<div class="sim">
+<svg viewBox="0 0 760 190" role="img" aria-label="Two nodes A and B connected by a network link that can be cut">
+<rect id="na" class="st" x="40" y="45" width="190" height="80" rx="10"/><text x="135" y="75" text-anchor="middle">Node A</text><text id="va" x="135" y="102" text-anchor="middle">X = 1</text>
+<rect id="nb" class="st" x="530" y="45" width="190" height="80" rx="10"/><text x="625" y="75" text-anchor="middle">Node B</text><text id="vb" x="625" y="102" text-anchor="middle">X = 1</text>
+<path id="link" class="l" d="M230 85H530"/>
+<g id="cut" style="display:none"><path class="bad" d="M380 35V145"/><text class="s badt" x="380" y="165" text-anchor="middle">network cut</text></g>
+<circle id="pkt" r="9" cx="230" cy="85" fill="#f59e0b" style="display:none"/>
+<text class="s" x="380" y="70" text-anchor="middle">replication</text>
+</svg>
+<div class="bar">
+<button id="bw">Write new value to A</button>
+<button id="br">Read from B</button>
+<button id="bp">Cut network</button>
+<button id="bz">Reset</button>
+<label class="mode"><input type="radio" name="m" value="CP" checked> CP mode</label>
+<label class="mode"><input type="radio" name="m" value="AP"> AP mode</label>
+</div>
+<div id="log"><p>Network is healthy. Both nodes have X = 1.</p></div>
+</div>
+<p><b>Colors:</b> green nodes are in sync, amber means the two nodes have different values. In this simple model with two nodes, there is no majority, so CP mode refuses writes during a partition.</p>
+
+<h2>5. CP, AP and CA</h2>
+<figure class="fig"><svg viewBox="0 0 760 300" role="img" aria-label="CAP triangle: CP between Consistency and Partition tolerance, AP between Availability and Partition tolerance, CA between Consistency and Availability">
+<polygon points="380,50 140,250 620,250" fill="none" stroke="#7c3aed" stroke-width="2"/>
+<rect class="c" x="310" y="10" width="140" height="40" rx="8"/><text x="380" y="35" text-anchor="middle">Consistency</text>
+<rect class="st" x="60" y="250" width="160" height="40" rx="8"/><text x="140" y="275" text-anchor="middle">Availability</text>
+<rect class="k" x="540" y="250" width="180" height="40" rx="8"/><text x="630" y="275" text-anchor="middle">Partition tolerance</text>
+<text x="238" y="132" text-anchor="end">CA</text><text class="s" x="238" y="148" text-anchor="end">only a single node</text><text class="s" x="238" y="162" text-anchor="end">(no network to cut)</text>
+<text x="522" y="132">CP</text><text class="s" x="522" y="148">refuse some requests</text><text class="s" x="522" y="162">ZooKeeper, etcd, HBase</text>
+<text x="380" y="218" text-anchor="middle">AP</text><text class="s" x="380" y="234" text-anchor="middle">may return old data · Cassandra, DynamoDB</text>
+</svg><figcaption>A real distributed system must tolerate partitions, so the true choice is between CP and AP.</figcaption></figure>
+
+<h2>6. What happens during a request (flow)</h2>
+<figure class="fig"><svg viewBox="0 0 760 340" role="img" aria-label="Flow: request, is there a partition, if yes choose CP or AP, then sync after the partition heals">
+<rect class="c" x="8" y="20" width="130" height="46" rx="8"/><text x="73" y="47" text-anchor="middle">Client request</text>
+<rect class="k" x="190" y="20" width="150" height="46" rx="8"/><text x="265" y="47" text-anchor="middle">Network partition?</text>
+<path class="l flow" d="M138 43H190"/>
+<path class="l flow" d="M340 43H400"/><text class="s" x="370" y="36" text-anchor="middle">No</text>
+<rect class="st" x="400" y="14" width="260" height="58" rx="8"/><text x="530" y="38" text-anchor="middle">Normal: C and A both work</text><text class="s" x="530" y="56" text-anchor="middle">(cost: latency, see PACELC)</text>
+<path class="l flow" d="M265 66V120"/><text class="s" x="273" y="96">Yes</text>
+<rect class="b" x="165" y="120" width="200" height="46" rx="8"/><text x="265" y="147" text-anchor="middle">You must choose</text>
+<path class="l flow" d="M215 166V193H165V220"/><path class="l flow" d="M315 166V193H455V220"/>
+<rect class="b" x="40" y="220" width="250" height="46" rx="8"/><text x="165" y="241" text-anchor="middle">CP: return error or wait</text><text class="s" x="165" y="256" text-anchor="middle">correct data, some users get errors</text>
+<rect class="b" x="330" y="220" width="250" height="46" rx="8"/><text x="455" y="241" text-anchor="middle">AP: answer from local data</text><text class="s" x="455" y="256" text-anchor="middle">everyone is served, maybe stale</text>
+<path class="l flow" d="M165 266V278H250V290"/><path class="l flow" d="M455 266V278H390V290"/>
+<rect class="st" x="170" y="290" width="300" height="36" rx="8"/><text x="320" y="313" text-anchor="middle">Partition heals: sync and fix conflicts</text>
+</svg><figcaption>Moving dashes show the direction of the flow.</figcaption></figure>
+
+<h2>7. Real systems</h2>
+<div class="tw"><table>
+<tr><th>System</th><th>Usually</th><th>Why (and the catch)</th></tr>
+<tr><td>ZooKeeper, etcd</td><td>CP</td><td>Leader and majority (consensus). The minority side stops serving.</td></tr>
+<tr><td>HBase</td><td>CP</td><td>Strong consistency per row; a region can be unavailable during failures.</td></tr>
+<tr><td>MongoDB</td><td>Mostly CP</td><td>One primary; with majority write and read settings it favors consistency. Depends on configuration.</td></tr>
+<tr><td>Cassandra</td><td>AP (tunable)</td><td>Any replica can accept writes; you pick the consistency level per request.</td></tr>
+<tr><td>DynamoDB</td><td>AP by default</td><td>Reads are eventually consistent by default; strongly consistent reads are optional.</td></tr>
+<tr><td>Google Spanner</td><td>CP</td><td>Strong consistency; very high uptime comes from good infrastructure, not from beating CAP.</td></tr>
+<tr><td>Single MySQL or PostgreSQL</td><td>"CA"</td><td>Only because it is one node. With replicas, reads from followers can be stale.</td></tr>
+</table></div>
+<p>Many databases are <b>tunable</b>, so in an interview say "by default" or "depending on configuration".</p>
+
+<h2>8. Consistency models and quorums</h2>
+<div class="tw"><table>
+<tr><th>Model</th><th>Meaning</th><th>Example</th></tr>
+<tr><td>Strong (linearizable)</td><td>Everyone sees the latest write immediately</td><td>Bank balance</td></tr>
+<tr><td>Read-your-writes</td><td>You always see your own updates</td><td>You post a comment and it shows for you</td></tr>
+<tr><td>Causal</td><td>A reply never appears before the message it answers</td><td>Chat or comments</td></tr>
+<tr><td>Eventual</td><td>Without new writes, all copies become equal after some time</td><td>Like counts, DNS</td></tr>
+</table></div>
+<h3>Quorum: R + W &gt; N</h3>
+<p>With <b>N</b> copies, a write waits for <b>W</b> acknowledgements and a read asks <b>R</b> copies. If <code>R + W &gt; N</code>, the read set and the write set always overlap, so a read sees at least one latest copy.</p>
+<div class="tw"><table>
+<tr><th>N = 3</th><th>Effect</th></tr>
+<tr><td>W = 1, R = 1</td><td>Fast and always available, but reads can be stale (1 + 1 is not more than 3)</td></tr>
+<tr><td><b>W = 2, R = 2</b></td><td>Balanced and strongly consistent (2 + 2 &gt; 3); survives one node down</td></tr>
+<tr><td>W = 3, R = 1</td><td>Fast consistent reads, but writes fail if any node is down</td></tr>
+</table></div>
+<h3>Fixing conflicts after the partition</h3>
+<ul>
+<li><b>Last write wins:</b> keep the newest timestamp. Simple, but can lose data.</li>
+<li><b>Vector clocks:</b> detect that two versions happened in parallel, then merge.</li>
+<li><b>CRDTs:</b> data types that always merge safely (counters, sets).</li>
+<li><b>App merge:</b> for example, a shopping cart keeps the union of items.</li>
+</ul>
+
+<h2>9. PACELC: the complete picture</h2>
+<p>CAP says nothing about normal times. <b>PACELC</b> adds it: if there is a <b>P</b>artition, choose <b>A</b>vailability or <b>C</b>onsistency; <b>E</b>lse (normal time), choose <b>L</b>atency or <b>C</b>onsistency. Waiting for all copies to confirm makes writes slower, even when nothing is broken.</p>
+<div class="tw"><table>
+<tr><th>Type</th><th>Meaning</th><th>Commonly classified examples</th></tr>
+<tr><td>PA / EL</td><td>Available in a partition, fast in normal time</td><td>DynamoDB-style systems, Cassandra</td></tr>
+<tr><td>PC / EC</td><td>Consistent in both cases</td><td>HBase, Spanner</td></tr>
+</table></div>
+
+<h2>10. How to choose</h2>
+<div class="tw"><table>
+<tr><th>Use case</th><th>Choose</th><th>Why</th></tr>
+<tr><td>Payments, bank balance</td><td>CP</td><td>A wrong number is worse than an error</td></tr>
+<tr><td>Seat booking, last item in stock</td><td>CP</td><td>Never sell the same thing twice</td></tr>
+<tr><td>Locks, leader election, config</td><td>CP</td><td>The system needs one truth</td></tr>
+<tr><td>Likes, views, feeds, ratings</td><td>AP</td><td>A slightly old number is fine</td></tr>
+<tr><td>Shopping cart</td><td>AP</td><td>Never refuse "add to cart"; merge later</td></tr>
+<tr><td>DNS</td><td>AP</td><td>A cached answer is better than no answer</td></tr>
+</table></div>
+<p>One product often uses both. In BookMyShow, browsing movies is AP (cached, stale is fine), while locking and booking a seat is CP.</p>
+
+<h2>11. Interview questions and answers</h2>
+<div class="q"><p><b>Q1. State the CAP theorem.</b></p><p>In a distributed data store, when a network partition happens, you must choose between Consistency (every read gets the latest write or an error) and Availability (every request to a working node gets a non-error answer). P means the system keeps working when messages between nodes are lost.</p></div>
+<div class="q"><p><b>Q2. Why can't you have all three?</b></p><p>Cut the link between nodes A and B. A client writes to A, another client reads from B. B can return old data (not consistent) or refuse (not available). It cannot know the new value.</p></div>
+<div class="q"><p><b>Q3. Is "pick 2 of 3" correct?</b></p><p>It is misleading. Partitions will happen, so P is not a choice. The real choice is C or A, and only during a partition. With a healthy network you can have both.</p></div>
+<div class="q"><p><b>Q4. Can a system be CA?</b></p><p>Only a single machine, or a system that assumes the network never fails. A distributed system on a real network must tolerate partitions. <b>Trap:</b> "I use SQL, so it is CA" is wrong once there are replicas on a network.</p></div>
+<div class="q"><p><b>Q5. Is C in CAP the same as C in ACID?</b></p><p>No. CAP's C means all clients see the same latest data (linearizability). ACID's C means a transaction moves the database from one valid state to another (constraints, foreign keys).</p></div>
+<div class="q"><p><b>Q6. Is A in CAP the same as "99.99% uptime"?</b></p><p>No. CAP availability means every non-failing node returns a non-error response, with no promise that the data is the latest. Uptime percentage is an operations measure.</p></div>
+<div class="q"><p><b>Q7. Give examples of CP and AP systems.</b></p><p>CP: ZooKeeper, etcd, HBase, MongoDB (mostly). AP: Cassandra, DynamoDB, CouchDB. Many are tunable, so say "by default" or "depending on configuration".</p></div>
+<div class="q"><p><b>Q8. What is eventual consistency?</b></p><p>If no new writes happen, all replicas converge to the same value after some time. Reads in between may be stale. Conflicts are solved with last-write-wins, vector clocks, CRDTs or an application merge.</p></div>
+<div class="q"><p><b>Q9. Explain quorum and R + W &gt; N.</b></p><p>With N replicas, a write needs W acknowledgements and a read asks R replicas. If R + W &gt; N, the sets overlap, so a read includes at least one up-to-date copy. Example: N=3, W=2, R=2.</p></div>
+<div class="q"><p><b>Q10. What is PACELC?</b></p><p>If Partition: choose Availability or Consistency. Else: choose Latency or Consistency. Even without failures, strong consistency costs latency because writes wait for replicas.</p></div>
+<div class="q"><p><b>Q11. BookMyShow seats: CP or AP?</b></p><p>Seat locking and booking is CP, because one seat must never be sold twice (the user may get an error or retry). Browsing movies, search and ratings are AP (cache, stale data is fine).</p></div>
+<div class="q"><p><b>Q12. A shopping cart: CP or AP?</b></p><p>AP, like Amazon's Dynamo. Never refuse an add-to-cart. If two versions diverge, merge them (union of items). The worst case is a removed item coming back.</p></div>
+<div class="q"><p><b>Q13. Partition vs node failure?</b></p><p>Node failure: a node is dead. Partition: all nodes are alive but cannot talk to each other, so each side may think the other is dead. Partitions are harder because of split brain.</p></div>
+<div class="q"><p><b>Q14. What is split brain, and how do you prevent it?</b></p><p>Two sides both act as leader and accept writes, so data diverges. Prevent it with a majority quorum (only the side with more than N/2 nodes works), an odd number of nodes, leader election (Raft or Paxos), and leases or fencing tokens.</p></div>
+<div class="q"><p><b>Q15. What happens after a partition heals?</b></p><p>Replicas must reconcile. In CP systems the minority just catches up from the leader's log. In AP systems diverged versions are merged using the conflict rules above, with background repair (read repair, anti-entropy, hinted handoff).</p></div>
+<div class="q"><p><b>Q16. Can one system choose C or A per request?</b></p><p>Yes. DynamoDB has strongly consistent reads as an option. Cassandra has consistency levels (ONE, QUORUM, ALL). So CAP is a per-operation choice, not a fixed label for a whole database.</p></div>
+<div class="q"><p><b>Q17. How does CAP apply to leader-follower replication?</b></p><p>Reads from followers can be stale because of asynchronous replication, so reads choose availability and speed. For read-your-writes, read from the leader right after a write. A failover can lose the latest writes if replication was async.</p></div>
+<div class="q"><p><b>Q18. Does CAP talk about latency?</b></p><p>No, PACELC does. Also, a response that is very slow is often treated as unavailable because clients time out.</p></div>
+
+<h2>12. Things you must know</h2>
+<ul>
+<li>P is not optional. The real choice is C or A, during a partition only.</li>
+<li>CAP's C (linearizability) is not ACID's C, and CAP's A is not "uptime".</li>
+<li>CP = refuse or wait. AP = answer, maybe stale, then reconcile.</li>
+<li>Choose by the cost of being wrong: money and inventory are CP, social counters are AP.</li>
+<li>Systems are tunable and per-operation. Do not label a whole database with one word.</li>
+<li>Know quorum (R + W &gt; N), split brain, eventual consistency and PACELC.</li>
+<li>Always say what the user sees: an error (CP) or possibly old data (AP).</li>
+</ul>
+<p class="say"><b>One-minute answer:</b> CAP says that in a distributed system, when the network partitions, we must choose between consistency and availability. Partitions cannot be avoided, so it is really a C versus A choice during failures. For money or seat booking I choose CP and return errors rather than wrong data. For feeds, likes or carts I choose AP and fix conflicts later. In normal operation the trade-off is latency versus consistency, which is PACELC.</p>
+</main>
+<script>
+(function(){
+var a=1,b=1,cut=false,busy=false;
+function $(i){return document.getElementById(i);}
+function mode(){return document.querySelector('input[name=m]:checked').value;}
+function say(t,c){var d=document.createElement('p');d.className=c||'';d.textContent=t;var l=$('log');l.insertBefore(d,l.firstChild);while(l.children.length>4){l.removeChild(l.lastChild);}}
+function render(){
+$('va').textContent='X = '+a;$('vb').textContent='X = '+b;
+$('na').setAttribute('class',a===b?'st':'k');$('nb').setAttribute('class',a===b?'st':'k');
+$('cut').style.display=cut?'':'none';$('link').setAttribute('class',cut?'bad':'l');
+$('bp').textContent=cut?'Heal network':'Cut network';}
+function send(dir,stopMid,done){
+busy=true;var p=$('pkt'),from=dir>0?230:530,to=dir>0?530:230;
+if(stopMid){to=from+(dir>0?140:-140);}
+var t0=null,dur=900;p.style.display='';
+function step(ts){if(t0===null){t0=ts;}var k=Math.min((ts-t0)/dur,1);p.setAttribute('cx',from+(to-from)*k);
+if(k<1){requestAnimationFrame(step);}else{if(stopMid){p.setAttribute('fill','#dc2626');setTimeout(function(){p.style.display='none';p.setAttribute('fill','#f59e0b');busy=false;done();},500);}else{p.style.display='none';busy=false;done();}}}
+requestAnimationFrame(step);}
+$('bw').onclick=function(){
+if(busy){return;}var v=Math.max(a,b)+1;
+if(!cut){a=v;render();say('Write X = '+v+' to Node A. Copying to Node B...');send(1,false,function(){b=v;render();say('Copied. A and B agree, so the system is consistent.','ok');});}
+else if(mode()==='CP'){say('CP mode: A cannot reach B, so it refuses the write (error or timeout). Data stays consistent, but this write is not available.','bad');}
+else{a=v;render();say('AP mode: A accepts X = '+v+'. The copy to B is lost in the cut.','warn');send(1,true,function(){say('B is now STALE (X = '+b+'). It will catch up after the network heals.','warn');});}};
+$('br').onclick=function(){
+if(busy){return;}
+if(!cut){say('Read from B returns X = '+b+'. This is the latest value.','ok');}
+else if(mode()==='CP'){say('CP mode: B cannot confirm it has the latest value, so it returns an error. Consistent, but not available.','bad');}
+else{say('AP mode: B answers X = '+b+(a!==b?'. STALE! Node A has X = '+a+'. Available, but not consistent.':'. It is up to date.'),a!==b?'warn':'ok');}};
+$('bp').onclick=function(){
+if(busy){return;}cut=!cut;render();
+if(cut){say('Network between A and B is cut.','bad');}
+else if(a!==b){say('Network healed. B syncs from A...');send(1,false,function(){b=a;render();say('B caught up: X = '+a+'. Eventually consistent.','ok');});}
+else{say('Network healed. Nothing to sync.','ok');}};
+$('bz').onclick=function(){if(busy){return;}a=1;b=1;cut=false;render();$('log').innerHTML='<p>Reset. Network is healthy. Both nodes have X = 1.</p>';};
+render();
+})();
+</script>
+</body>
+</html>
