@@ -197,6 +197,25 @@ for(var k=0;k<3;k++){$('qu'+k).onchange=mk(k);}
 $('qw').onchange=rule;$('qr').onchange=rule;
 $('qbz').onclick=function(){gen++;ver=[1,1,1];latest=1;busy=false;for(var i=0;i<3;i++){$('qu'+i).checked=true;}$('qack').textContent='idle';$('qlog').innerHTML='<p>Reset. All replicas have X = v1.</p>';render();};
 rule();render();})();</script>
+<h3>Special notes</h3>
+<p>Short notes on points that are easy to confuse. Click a title to open it.</p>
+<style>details.note{border:1px solid #7c3aed;border-left-width:6px;border-radius:10px;padding:.4rem .9rem;margin:.7rem 0;background:#7c3aed12}details.note summary{cursor:pointer;font-weight:600;padding:.3rem 0}details.note[open] summary{margin-bottom:.4rem}</style>
+<details class='note'><summary>Are the read and write consistency levels the same or different?</summary>
+<p><b>Short answer:</b> they are <b>two separate settings</b> and do not have to be equal. You choose both, and the only link between them is the check <code>R + W &gt; N</code>. Nothing is calculated automatically: you do not get R = 2 from somewhere and copy it to W.</p>
+<p><b>Consistency level vs quorum:</b> the consistency level is the <b>setting</b> (how many replicas must respond to this request). Quorum is <b>one value</b> of that setting: the majority of replicas. So write at QUORUM and read at QUORUM are two settings that happen to have the same value. For N = 3: <code>ONE</code> = 1, <code>QUORUM</code> = 2, <code>ALL</code> = 3.</p>
+<p><b>How to choose, in 3 steps:</b></p>
+<ol>
+<li>N is fixed by the replication factor (for example N = 3).</li>
+<li>Decide what you need. Strong consistency means choose W and R so that <b>R + W &gt; N</b>. If stale data is fine, use small values like W = 1, R = 1.</li>
+<li>Decide which side must be fast, based on your workload.</li>
+</ol>
+<div class='tw'><table><tr><th>Pattern (N = 3)</th><th>W</th><th>R</th><th>R + W</th><th>Good for</th></tr><tr><td><b>Balanced</b></td><td>2</td><td>2</td><td>4</td><td>Most systems. Survives 1 replica down</td></tr><tr><td><b>Read-heavy</b></td><td>3</td><td>1</td><td>4</td><td>Very fast reads. Slow writes that fail if any replica is down</td></tr><tr><td><b>Write-heavy</b></td><td>1</td><td>3</td><td>4</td><td>Very fast writes. Slow reads that fail if any replica is down</td></tr><tr><td><b>Eventual</b></td><td>1</td><td>1</td><td>2</td><td>Maximum speed and availability. Reads can be stale</td></tr></table></div>
+<p>In the first three rows W and R are <b>different</b> (for example W = 3, R = 1) and the data is still strongly consistent, because R + W &gt; N.</p>
+<p><b>Watch out:</b> W = 2 with R = 1 gives R + W = 3, which is <b>not more than</b> N = 3. The read group may miss the write group, so stale reads are possible. For consistency use W = 3 with R = 1, or W = 2 with R = 2.</p>
+<p><b>Per request:</b> the consistency level is chosen for each request, so one app can mix levels. Checking a balance: read at QUORUM. Showing a like count: read at ONE (fast, stale is fine). Writes are often QUORUM in both cases so data is not lost.</p>
+<p><b>Bigger or smaller?</b> Bigger W and R lean to CP (more correct, slower, more errors when replicas are down). Smaller W and R lean to AP (faster, always answers, can be stale).</p>
+<p class='say'><b>Interview line:</b> Read and write consistency levels are independent settings. I pick them so that R + W &gt; N when I need strong consistency, for example QUORUM and QUORUM, or ALL for writes with ONE for reads in a read-heavy workload. Where stale data is fine, I use ONE and ONE.</p>
+</details>
 <h3>Fixing conflicts after the partition</h3>
 <ul>
 <li><b>Last write wins:</b> keep the newest timestamp. Simple, but can lose data.</li>
