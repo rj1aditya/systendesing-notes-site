@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQL Logical Query Processing Order</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.6); }
+    .toc-link.active {
+      color: #2563eb;
+      border-left-color: #2563eb;
+      font-weight: 600;
+    }
+    .dark .toc-link.active {
+      color: #60a5fa;
+      border-left-color: #60a5fa;
+    }
+    .step-fade {
+      animation: fadeSlide 0.25s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-cyan-500 flex items-center justify-center text-white font-mono font-bold text-sm shadow-sm shrink-0">
+          SQL
+        </div>
+        <div class="truncate">
+          <div class="text-sm font-bold tracking-tight truncate">SQL Interview Prep</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 truncate">Logical Query Processing Order</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="mobileTocBtn" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+          Contents
+        </button>
+
+        <button id="themeToggle" type="button" aria-label="Toggle Dark Mode" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          <svg class="w-4 h-4 text-amber-500 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m8.66-9h-1M4.34 12h-1m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z"/></svg>
+          <svg class="w-4 h-4 text-slate-600 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          <span class="hidden sm:inline" id="themeLabel">Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile TOC Drawer -->
+  <div id="mobileTocDrawer" class="fixed inset-0 z-50 hidden lg:hidden">
+    <div id="mobileTocBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+    <div class="fixed right-0 top-0 bottom-0 w-72 max-w-[85vw] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-5 overflow-y-auto shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <span class="text-sm font-bold">On this page</span>
+        <button id="closeMobileToc" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <nav class="space-y-1 text-sm" id="mobileTocNav"></nav>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 flex gap-10">
+
+    <!-- Sticky Sidebar TOC -->
+    <aside class="hidden lg:block w-64 shrink-0">
+      <div class="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3 px-3">On this page</div>
+        <nav class="space-y-0.5 text-sm border-l border-slate-200 dark:border-slate-800" id="desktopTocNav">
+          <a href="#write-vs-execute" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">1. Write vs. Execute</a>
+          <a href="#stepper" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">2. Interactive Stepper</a>
+          <a href="#aliases" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">3. SELECT Aliases & WHERE</a>
+          <a href="#join-example" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">4. JOIN before WHERE</a>
+          <a href="#memory-tricks" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">5. Memory Tricks</a>
+          <a href="#summary-phrase" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">6. Interview Summary</a>
+        </nav>
+
+        <div class="mt-8 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+          <div class="font-bold text-slate-700 dark:text-slate-200">Quick Order</div>
+          <ol class="space-y-1 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+            <li><span class="text-indigo-500 font-bold">1.</span> FROM</li>
+            <li><span class="text-indigo-500 font-bold">2.</span> JOIN</li>
+            <li><span class="text-indigo-500 font-bold">3.</span> WHERE</li>
+            <li><span class="text-indigo-500 font-bold">4.</span> GROUP BY</li>
+            <li><span class="text-indigo-500 font-bold">5.</span> HAVING</li>
+            <li><span class="text-emerald-500 font-bold">6.</span> SELECT</li>
+            <li><span class="text-emerald-500 font-bold">7.</span> DISTINCT</li>
+            <li><span class="text-cyan-500 font-bold">8.</span> ORDER BY</li>
+            <li><span class="text-cyan-500 font-bold">9.</span> LIMIT</li>
+          </ol>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 max-w-4xl space-y-16">
+
+      <!-- Hero -->
+      <section class="space-y-4 pb-8 border-b border-slate-200 dark:border-slate-800">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/70">
+          <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 dark:bg-indigo-400"></span>
+          Core SQL Interview Concept
+        </div>
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+          Logical Query Processing Order in SQL
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-600 dark:text-slate-400 leading-relaxed">
+          SQL does <strong>not</strong> execute top-to-bottom in the order you write it. Understanding the real factory pipeline explains why some queries work and others throw errors.
+        </p>
+      </section>
+
+      <!-- Section 1: Write vs Execute -->
+      <section id="write-vs-execute" class="scroll-mt-24 space-y-6">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">1</span>
+          <h2 class="text-2xl font-bold tracking-tight">How We Write SQL vs. How SQL Executes It</h2>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-5">
+          <!-- Written Order -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-slate-900 dark:text-white">How We Write It (Syntax Order)</h3>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">Top to Bottom</span>
+            </div>
+            <pre class="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs sm:text-sm leading-relaxed overflow-x-auto"><span class="text-pink-400">SELECT</span> name, salary
+<span class="text-pink-400">FROM</span> Employee
+<span class="text-pink-400">WHERE</span> salary &gt; <span class="text-amber-300">50000</span>
+<span class="text-pink-400">GROUP BY</span> ...
+<span class="text-pink-400">HAVING</span> ...
+<span class="text-pink-400">ORDER BY</span> salary <span class="text-pink-400">DESC</span>
+<span class="text-pink-400">LIMIT</span> <span class="text-amber-300">10</span>;</pre>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              We write <code class="font-mono text-pink-600 dark:text-pink-400">SELECT</code> first because we think about what we want to see.
+            </p>
+          </div>
+
+          <!-- Factory Pipeline -->
+          <div class="rounded-2xl border border-indigo-200 dark:border-indigo-900/70 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-indigo-700 dark:text-indigo-400">Factory Pipeline (Execution Order)</h3>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">Logical Order</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 font-mono text-xs">
+              <div class="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 flex items-center gap-2"><span class="w-5 h-5 rounded bg-indigo-600 text-white flex items-center justify-center font-bold text-[10px]">1</span> FROM</div>
+              <div class="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200/70 dark:border-indigo-800/60 flex items-center gap-2"><span class="w-5 h-5 rounded bg-indigo-600 text-white flex items-center justify-center font-bold text-[10px]">2</span> JOIN</div>
+              <div class="p-2.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-800/60 flex items-center gap-2"><span class="w-5 h-5 rounded bg-blue-600 text-white flex items-center justify-center font-bold text-[10px]">3</span> WHERE</div>
+              <div class="p-2.5 rounded-lg bg-violet-50 dark:bg-violet-950/40 border border-violet-200/70 dark:border-violet-800/60 flex items-center gap-2"><span class="w-5 h-5 rounded bg-violet-600 text-white flex items-center justify-center font-bold text-[10px]">4</span> GROUP BY</div>
+              <div class="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/60 flex items-center gap-2"><span class="w-5 h-5 rounded bg-amber-600 text-white flex items-center justify-center font-bold text-[10px]">5</span> HAVING</div>
+              <div class="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-800/60 flex items-center gap-2"><span class="w-5 h-5 rounded bg-emerald-600 text-white flex items-center justify-center font-bold text-[10px]">6</span> SELECT</div>
+              <div class="p-2.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200/70 dark:border-teal-800/60 flex items-center gap-2"><span class="w-5 h-5 rounded bg-teal-600 text-white flex items-center justify-center font-bold text-[10px]">7</span> DISTINCT</div>
+              <div class="p-2.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-200/70 dark:border-cyan-800/60 flex items-center gap-2"><span class="w-5 h-5 rounded bg-cyan-600 text-white flex items-center justify-center font-bold text-[10px]">8</span> ORDER BY</div>
+              <div class="col-span-2 p-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-2"><span class="w-5 h-5 rounded bg-slate-700 text-white flex items-center justify-center font-bold text-[10px]">9</span> LIMIT / OFFSET</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 2: Interactive Execution Stepper -->
+      <section id="stepper" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 text-xs font-bold">2</span>
+          <h2 class="text-2xl font-bold tracking-tight">Interactive Execution Stepper</h2>
+        </div>
+
+        <p class="text-sm text-slate-600 dark:text-slate-400">
+          Choose a query below and click through each execution step to watch the <strong>Employee</strong> table transform in real time.
+        </p>
+
+        <!-- Query Selector Tabs -->
+        <div class="flex flex-wrap gap-2">
+          <button type="button" data-query="q1" class="query-tab px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-indigo-600 text-white shadow-sm">
+            Query 1: WHERE + ORDER BY
+          </button>
+          <button type="button" data-query="q2" class="query-tab px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+            Query 2: GROUP BY + AVG
+          </button>
+          <button type="button" data-query="q3" class="query-tab px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+            Query 3: GROUP BY + HAVING
+          </button>
+        </div>
+
+        <!-- Stepper Card -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+          <!-- SQL Preview Bar -->
+          <div class="p-4 bg-slate-950 text-slate-100 font-mono text-xs sm:text-sm border-b border-slate-800 overflow-x-auto" id="stepperSqlCode"></div>
+
+          <!-- Step Pills & Nav -->
+          <div class="p-4 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5" id="stepperPills"></div>
+            <div class="flex items-center gap-2">
+              <button id="prevStepBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40 cursor-pointer transition">
+                ← Prev
+              </button>
+              <button id="nextStepBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40 cursor-pointer transition">
+                Next →
+              </button>
+            </div>
+          </div>
+
+          <!-- Live Explanation + Table -->
+          <div class="p-5 space-y-4">
+            <div class="flex items-start justify-between gap-4 flex-wrap">
+              <div>
+                <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400" id="stepBadge">Step 1 of 4</div>
+                <h3 class="text-lg font-bold text-slate-900 dark:text-white" id="stepTitle">FROM Employee</h3>
+                <p class="text-sm text-slate-600 dark:text-slate-300 mt-0.5" id="stepDesc"></p>
+              </div>
+            </div>
+
+            <div id="stepTableContainer" class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 step-fade"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Why WHERE can't use SELECT aliases -->
+      <section id="aliases" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300 text-xs font-bold">3</span>
+          <h2 class="text-2xl font-bold tracking-tight">Why <code class="font-mono text-xl bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">WHERE</code> Can't Use <code class="font-mono text-xl bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">SELECT</code> Aliases</h2>
+        </div>
+
+        <!-- Broken vs Fixed Side by Side -->
+        <div class="grid md:grid-cols-2 gap-5">
+          <div class="rounded-2xl border border-red-200 dark:border-red-900/70 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">Broken Query</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300">Error</span>
+            </div>
+            <pre class="p-3.5 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto"><span class="text-pink-400">SELECT</span> salary * <span class="text-amber-300">12</span> <span class="text-pink-400">AS</span> <span class="text-emerald-300">annual_salary</span>
+<span class="text-pink-400">FROM</span> Employee
+<span class="text-pink-400">WHERE</span> <span class="text-red-400 underline decoration-wavy">annual_salary</span> &gt; <span class="text-amber-300">700000</span>;</pre>
+            <div class="p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 text-xs text-red-800 dark:text-red-200">
+              <strong>Unknown column 'annual_salary'!</strong> When <code class="font-mono">WHERE</code> runs, <code class="font-mono">SELECT</code> hasn't executed yet, so the alias doesn't exist.
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-emerald-200 dark:border-emerald-900/70 bg-white dark:bg-slate-900 p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Fixed Query</span>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Works</span>
+            </div>
+            <pre class="p-3.5 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs overflow-x-auto"><span class="text-pink-400">SELECT</span> salary * <span class="text-amber-300">12</span> <span class="text-pink-400">AS</span> <span class="text-emerald-300">annual_salary</span>
+<span class="text-pink-400">FROM</span> Employee
+<span class="text-pink-400">WHERE</span> <span class="text-emerald-300">salary * 12</span> &gt; <span class="text-amber-300">700000</span>;
+
+<span class="text-slate-400">-- Or use the alias in ORDER BY:</span>
+<span class="text-pink-400">ORDER BY</span> <span class="text-emerald-300">annual_salary</span> <span class="text-pink-400">DESC</span>;</pre>
+            <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs text-emerald-800 dark:text-emerald-200">
+              Repeat the expression in <code class="font-mono">WHERE</code> (or wrap it in a subquery). <code class="font-mono">ORDER BY</code> works because it runs <strong>after</strong> <code class="font-mono">SELECT</code>.
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Alias Timeline -->
+        <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Execution Timeline for <code class="font-mono text-emerald-600 dark:text-emerald-400">annual_salary</code></div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-center text-xs">
+            <div class="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center space-y-1">
+              <div class="font-mono font-bold">1. FROM</div>
+              <div class="text-slate-500 dark:text-slate-400">Loads table</div>
+              <span class="inline-block px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-[10px]">No alias yet</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 text-center space-y-1">
+              <div class="font-mono font-bold text-red-700 dark:text-red-300">2. WHERE</div>
+              <div class="text-red-600 dark:text-red-400">Runs here</div>
+              <span class="inline-block px-2 py-0.5 rounded bg-red-600 text-white text-[10px] font-semibold">✗ Alias missing</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-center space-y-1">
+              <div class="font-mono font-bold text-emerald-700 dark:text-emerald-300">3. SELECT</div>
+              <div class="text-emerald-600 dark:text-emerald-400">Creates alias</div>
+              <span class="inline-block px-2 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-semibold">★ Alias born</span>
+            </div>
+            <div class="p-3.5 rounded-xl bg-cyan-50 dark:bg-cyan-950/40 border border-cyan-300 dark:border-cyan-800 text-center space-y-1">
+              <div class="font-mono font-bold text-cyan-700 dark:text-cyan-300">4. ORDER BY</div>
+              <div class="text-cyan-600 dark:text-cyan-400">Sorts output</div>
+              <span class="inline-block px-2 py-0.5 rounded bg-cyan-600 text-white text-[10px] font-semibold">✓ Alias available</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 4: JOIN before WHERE -->
+      <section id="join-example" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">4</span>
+          <h2 class="text-2xl font-bold tracking-tight"><code class="font-mono text-xl bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">JOIN</code> Also Happens Before <code class="font-mono text-xl bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">WHERE</code></h2>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+            <div class="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 text-xs font-bold uppercase tracking-wider">Employee</div>
+            <table class="w-full text-left text-xs font-mono">
+              <thead class="border-b border-slate-200 dark:border-slate-800 text-slate-500"><tr><th class="px-3 py-2">id</th><th class="px-3 py-2">name</th><th class="px-3 py-2">dept_id</th></tr></thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                <tr><td class="px-3 py-2">1</td><td class="px-3 py-2 font-sans">Alice</td><td class="px-3 py-2 text-indigo-600 dark:text-indigo-400 font-bold">1</td></tr>
+                <tr><td class="px-3 py-2">2</td><td class="px-3 py-2 font-sans">Bob</td><td class="px-3 py-2 text-indigo-600 dark:text-indigo-400 font-bold">2</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+            <div class="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 text-xs font-bold uppercase tracking-wider">Department</div>
+            <table class="w-full text-left text-xs font-mono">
+              <thead class="border-b border-slate-200 dark:border-slate-800 text-slate-500"><tr><th class="px-3 py-2">id</th><th class="px-3 py-2">dept</th></tr></thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                <tr><td class="px-3 py-2 text-indigo-600 dark:text-indigo-400 font-bold">1</td><td class="px-3 py-2">IT</td></tr>
+                <tr><td class="px-3 py-2 text-indigo-600 dark:text-indigo-400 font-bold">2</td><td class="px-3 py-2">HR</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <pre class="p-4 rounded-xl bg-slate-950 text-slate-100 font-mono text-xs sm:text-sm overflow-x-auto"><span class="text-pink-400">SELECT</span> e.name, d.dept
+<span class="text-pink-400">FROM</span> Employee e
+<span class="text-pink-400">JOIN</span> Department d <span class="text-pink-400">ON</span> e.dept_id = d.id
+<span class="text-pink-400">WHERE</span> d.dept = <span class="text-emerald-300">'IT'</span>;</pre>
+
+        <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+          <span class="px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">1. FROM Employee</span>
+          <span>→</span>
+          <span class="px-3 py-2 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">2. JOIN Department (Alice IT, Bob HR)</span>
+          <span>→</span>
+          <span class="px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800">3. WHERE d.dept = 'IT'</span>
+          <span>→</span>
+          <span class="px-3 py-2 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-700 font-bold text-emerald-800 dark:text-emerald-200">4. SELECT → Alice | IT</span>
+        </div>
+      </section>
+
+      <!-- Section 5: Interactive Memory Tricks -->
+      <section id="memory-tricks" class="scroll-mt-24 space-y-8">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-xs font-bold">5</span>
+          <h2 class="text-2xl font-bold tracking-tight">Memory Tricks That Actually Stick</h2>
+        </div>
+
+        <!-- Mnemonic Card with DISTINCT toggle -->
+        <div class="rounded-2xl border border-indigo-200 dark:border-indigo-900/70 bg-white dark:bg-slate-900 p-6 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-lg">1. The One-Sentence Mnemonic</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Toggle DISTINCT to include or exclude the "D".</p>
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs font-semibold cursor-pointer select-none px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <input id="toggleDistinct" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
+              Include DISTINCT
+            </label>
+          </div>
+          <div id="mnemonicContainer" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Party Planning Analogy (8 cards) -->
+        <div class="space-y-4">
+          <h3 class="font-bold text-lg">2. The "Party Planning" Analogy</h3>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+            <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+              <div class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">1. FROM</div>
+              <div class="font-semibold">Pick the guest list</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Which table to read.</div>
+            </div>
+            <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+              <div class="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">2. JOIN</div>
+              <div class="font-semibold">Merge friend's list</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Combine tables together.</div>
+            </div>
+            <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+              <div class="text-xs font-mono font-bold text-blue-600 dark:text-blue-400">3. WHERE</div>
+              <div class="font-semibold">Cross out uninvited</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Filter individual rows.</div>
+            </div>
+            <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+              <div class="text-xs font-mono font-bold text-violet-600 dark:text-violet-400">4. GROUP BY</div>
+              <div class="font-semibold">Seat by department</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Group rows into tables.</div>
+            </div>
+            <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+              <div class="text-xs font-mono font-bold text-amber-600 dark:text-amber-400">5. HAVING</div>
+              <div class="font-semibold">Kick out small tables</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Filter whole groups.</div>
+            </div>
+            <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+              <div class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">6. SELECT</div>
+              <div class="font-semibold">Hand out name tags</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Pick columns & aliases.</div>
+            </div>
+            <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+              <div class="text-xs font-mono font-bold text-cyan-600 dark:text-cyan-400">7. ORDER BY</div>
+              <div class="font-semibold">Line up by height</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Sort the final list.</div>
+            </div>
+            <div class="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1">
+              <div class="text-xs font-mono font-bold text-slate-600 dark:text-slate-400">8. LIMIT</div>
+              <div class="font-semibold">Let first 10 inside</div>
+              <div class="text-xs text-slate-500 dark:text-slate-400">Cap returned rows.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Funnel Mental Model -->
+        <div class="space-y-4">
+          <h3 class="font-bold text-lg">3. The Funnel Mental Model</h3>
+          <div class="flex flex-col items-center space-y-2 py-2">
+            <div class="w-full max-w-2xl py-2.5 px-4 rounded-xl bg-indigo-600 text-white text-center font-mono text-xs sm:text-sm font-semibold shadow-sm">
+              FROM + JOIN <span class="font-sans font-normal opacity-85 ml-2">— Big Data (Gather everything)</span>
+            </div>
+            <div class="w-11/12 max-w-xl py-2.5 px-4 rounded-xl bg-blue-600 text-white text-center font-mono text-xs sm:text-sm font-semibold shadow-sm">
+              WHERE <span class="font-sans font-normal opacity-85 ml-2">— Smaller Data (Filter raw rows)</span>
+            </div>
+            <div class="w-10/12 max-w-lg py-2.5 px-4 rounded-xl bg-violet-600 text-white text-center font-mono text-xs sm:text-sm font-semibold shadow-sm">
+              GROUP BY <span class="font-sans font-normal opacity-85 ml-2">— Grouped (Bundle into buckets)</span>
+            </div>
+            <div class="w-9/12 max-w-md py-2.5 px-4 rounded-xl bg-amber-500 text-white text-center font-mono text-xs sm:text-sm font-semibold shadow-sm">
+              HAVING <span class="font-sans font-normal opacity-85 ml-2">— Fewer Groups (Filter buckets)</span>
+            </div>
+            <div class="w-8/12 max-w-sm py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-center font-mono text-xs sm:text-sm font-semibold shadow-sm">
+              SELECT <span class="font-sans font-normal opacity-85 ml-2">— Shaped (Columns & aliases)</span>
+            </div>
+            <div class="w-7/12 max-w-xs py-2.5 px-4 rounded-xl bg-cyan-600 text-white text-center font-mono text-xs sm:text-sm font-semibold shadow-sm">
+              ORDER BY + LIMIT <span class="font-sans font-normal opacity-85 ml-2">— Polished</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 6: Interview Summary Phrase + Copy Button -->
+      <section id="summary-phrase" class="scroll-mt-24 space-y-4 pb-8">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">6</span>
+            <h2 class="text-2xl font-bold tracking-tight">Quick Interview Summary Phrase</h2>
+          </div>
+          <button id="copyPhraseBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span id="copyPhraseLabel">Copy Phrase</span>
+          </button>
+        </div>
+
+        <blockquote id="summaryPhraseText" class="p-6 rounded-2xl bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-md text-lg sm:text-xl font-bold tracking-tight text-center">
+          Find → Join → Filter → Group → Filter Groups → Select → Sort → Limit
+        </blockquote>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // --- Theme Toggle ---
+    const themeToggle = document.getElementById('themeToggle');
+    const themeLabel = document.getElementById('themeLabel');
+    const htmlEl = document.documentElement;
+
+    function applyTheme(theme) {
+      if (theme === 'dark') {
+        htmlEl.classList.add('dark');
+        themeLabel.textContent = 'Light';
+      } else {
+        htmlEl.classList.remove('dark');
+        themeLabel.textContent = 'Dark';
+      }
+    }
+    const savedTheme = localStorage.getItem('sql-order-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    applyTheme(savedTheme);
+    themeToggle.addEventListener('click', () => {
+      const next = htmlEl.classList.contains('dark') ? 'light' : 'dark';
+      localStorage.setItem('sql-order-theme', next);
+      applyTheme(next);
+    });
+
+    // --- Mobile TOC ---
+    const mobileTocBtn = document.getElementById('mobileTocBtn');
+    const mobileTocDrawer = document.getElementById('mobileTocDrawer');
+    const closeMobileToc = document.getElementById('closeMobileToc');
+    const mobileTocBackdrop = document.getElementById('mobileTocBackdrop');
+    const desktopTocNav = document.getElementById('desktopTocNav');
+    const mobileTocNav = document.getElementById('mobileTocNav');
+
+    mobileTocNav.innerHTML = desktopTocNav.innerHTML;
+    mobileTocNav.querySelectorAll('a').forEach(a => {
+      a.className = 'block py-2 px-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+      a.addEventListener('click', () => mobileTocDrawer.classList.add('hidden'));
+    });
+    mobileTocBtn.addEventListener('click', () => mobileTocDrawer.classList.remove('hidden'));
+    closeMobileToc.addEventListener('click', () => mobileTocDrawer.classList.add('hidden'));
+    mobileTocBackdrop.addEventListener('click', () => mobileTocDrawer.classList.add('hidden'));
+
+    // --- Interactive Execution Stepper ---
+    const queries = {
+      q1: {
+        sql: `SELECT name, salary\nFROM Employee\nWHERE salary > 55000\nORDER BY salary DESC;`,
+        steps: [
+          {
+            label: 'FROM',
+            title: 'Step 1: FROM Employee',
+            desc: 'SQL loads the entire Employee table into memory.',
+            headers: ['id', 'name', 'dept', 'salary'],
+            rows: [
+              [1, 'Alice', 'IT', 60000],
+              [2, 'Bob', 'HR', 40000],
+              [3, 'Charlie', 'IT', 70000],
+              [4, 'David', 'HR', 55000],
+              [5, 'Eva', 'IT', 65000],
+            ]
+          },
+          {
+            label: 'WHERE',
+            title: 'Step 2: WHERE salary > 55000',
+            desc: 'Filters out individual rows where salary is not greater than 55000 (Bob & David removed).',
+            headers: ['id', 'name', 'dept', 'salary'],
+            rows: [
+              [1, 'Alice', 'IT', 60000],
+              [3, 'Charlie', 'IT', 70000],
+              [5, 'Eva', 'IT', 65000],
+            ]
+          },
+          {
+            label: 'SELECT',
+            title: 'Step 3: SELECT name, salary',
+            desc: 'Keeps only the requested columns (id and dept are dropped).',
+            headers: ['name', 'salary'],
+            rows: [
+              ['Alice', 60000],
+              ['Charlie', 70000],
+              ['Eva', 65000],
+            ]
+          },
+          {
+            label: 'ORDER BY',
+            title: 'Step 4: ORDER BY salary DESC',
+            desc: 'Sorts the final result set from highest salary to lowest.',
+            headers: ['name', 'salary'],
+            rows: [
+              ['Charlie', 70000],
+              ['Eva', 65000],
+              ['Alice', 60000],
+            ]
+          }
+        ]
+      },
+      q2: {
+        sql: `SELECT dept, AVG(salary) AS avg_salary\nFROM Employee\nGROUP BY dept;`,
+        steps: [
+          {
+            label: 'FROM',
+            title: 'Step 1: FROM Employee',
+            desc: 'All 5 employee rows are loaded.',
+            headers: ['id', 'name', 'dept', 'salary'],
+            rows: [
+              [1, 'Alice', 'IT', 60000],
+              [2, 'Bob', 'HR', 40000],
+              [3, 'Charlie', 'IT', 70000],
+              [4, 'David', 'HR', 55000],
+              [5, 'Eva', 'IT', 65000],
+            ]
+          },
+          {
+            label: 'GROUP BY',
+            title: 'Step 2: GROUP BY dept',
+            desc: 'Rows are grouped into buckets by department: IT and HR.',
+            headers: ['dept', 'grouped salaries'],
+            rows: [
+              ['IT', '[60000, 70000, 65000]'],
+              ['HR', '[40000, 55000]'],
+            ]
+          },
+          {
+            label: 'SELECT',
+            title: 'Step 3: SELECT dept, AVG(salary) AS avg_salary',
+            desc: 'Computes the average salary for each group and names the column avg_salary.',
+            headers: ['dept', 'avg_salary'],
+            rows: [
+              ['IT', 65000],
+              ['HR', 47500],
+            ]
+          }
+        ]
+      },
+      q3: {
+        sql: `SELECT dept, AVG(salary) AS avg_salary\nFROM Employee\nGROUP BY dept\nHAVING AVG(salary) > 50000;`,
+        steps: [
+          {
+            label: 'FROM',
+            title: 'Step 1: FROM Employee',
+            desc: 'Loads all 5 rows from the Employee table.',
+            headers: ['id', 'name', 'dept', 'salary'],
+            rows: [
+              [1, 'Alice', 'IT', 60000],
+              [2, 'Bob', 'HR', 40000],
+              [3, 'Charlie', 'IT', 70000],
+              [4, 'David', 'HR', 55000],
+              [5, 'Eva', 'IT', 65000],
+            ]
+          },
+          {
+            label: 'GROUP BY',
+            title: 'Step 2: GROUP BY dept',
+            desc: 'Creates two groups: IT (60k, 70k, 65k) and HR (40k, 55k).',
+            headers: ['dept', 'grouped salaries', 'AVG(salary)'],
+            rows: [
+              ['IT', '[60000, 70000, 65000]', 65000],
+              ['HR', '[40000, 55000]', 47500],
+            ]
+          },
+          {
+            label: 'HAVING',
+            title: 'Step 3: HAVING AVG(salary) > 50000',
+            desc: 'Filters the groups: IT (65000 ✔) stays, HR (47500 ✘) is removed.',
+            headers: ['dept', 'AVG(salary)', 'status'],
+            rows: [
+              ['IT', 65000, '✔ Kept'],
+            ]
+          },
+          {
+            label: 'SELECT',
+            title: 'Step 4: SELECT dept, AVG(salary) AS avg_salary',
+            desc: 'Returns the final output columns.',
+            headers: ['dept', 'avg_salary'],
+            rows: [
+              ['IT', 65000],
+            ]
+          }
+        ]
+      }
+    };
+
+    let currentQueryKey = 'q1';
+    let currentStepIdx = 0;
+
+    const stepperSqlCode = document.getElementById('stepperSqlCode');
+    const stepperPills = document.getElementById('stepperPills');
+    const stepBadge = document.getElementById('stepBadge');
+    const stepTitle = document.getElementById('stepTitle');
+    const stepDesc = document.getElementById('stepDesc');
+    const stepTableContainer = document.getElementById('stepTableContainer');
+    const prevStepBtn = document.getElementById('prevStepBtn');
+    const nextStepBtn = document.getElementById('nextStepBtn');
+
+    function renderStepper() {
+      const q = queries[currentQueryKey];
+      const step = q.steps[currentStepIdx];
+
+      stepperSqlCode.textContent = q.sql;
+      stepBadge.textContent = `Step ${currentStepIdx + 1} of ${q.steps.length}`;
+      stepTitle.textContent = step.title;
+      stepDesc.textContent = step.desc;
+
+      stepperPills.innerHTML = q.steps.map((s, idx) => `
+        <button type="button" data-step="${idx}" class="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold transition cursor-pointer ${
+          idx === currentStepIdx
+            ? 'bg-indigo-600 text-white shadow-xs'
+            : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+        }">${idx + 1}. ${s.label}</button>
+      `).join('');
+
+      stepperPills.querySelectorAll('button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentStepIdx = parseInt(btn.getAttribute('data-step'), 10);
+          renderStepper();
+        });
+      });
+
+      const thead = step.headers.map(h => `<th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">${h}</th>`).join('');
+      const tbody = step.rows.map(r => `
+        <tr class="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          ${r.map(cell => `<td class="px-4 py-2.5 font-mono text-xs sm:text-sm">${cell}</td>`).join('')}
+        </tr>
+      `).join('');
+
+      stepTableContainer.innerHTML = `
+        <table class="w-full border-collapse bg-white dark:bg-slate-900">
+          <thead class="bg-slate-100/80 dark:bg-slate-800/80">${thead}</thead>
+          <tbody>${tbody}</tbody>
+        </table>
+      `;
+      stepTableContainer.classList.remove('step-fade');
+      void stepTableContainer.offsetWidth;
+      stepTableContainer.classList.add('step-fade');
+
+      prevStepBtn.disabled = currentStepIdx === 0;
+      nextStepBtn.disabled = currentStepIdx === q.steps.length - 1;
+    }
+
+    document.querySelectorAll('.query-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        currentQueryKey = tab.getAttribute('data-query');
+        currentStepIdx = 0;
+        document.querySelectorAll('.query-tab').forEach(t => {
+          t.className = 'query-tab px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+        });
+        tab.className = 'query-tab px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer bg-indigo-600 text-white shadow-sm';
+        renderStepper();
+      });
+    });
+
+    prevStepBtn.addEventListener('click', () => {
+      if (currentStepIdx > 0) {
+        currentStepIdx--;
+        renderStepper();
+      }
+    });
+    nextStepBtn.addEventListener('click', () => {
+      if (currentStepIdx < queries[currentQueryKey].steps.length - 1) {
+        currentStepIdx++;
+        renderStepper();
+      }
+    });
+    renderStepper();
+
+    // --- Mnemonic Toggle (with/without DISTINCT) ---
+    const toggleDistinct = document.getElementById('toggleDistinct');
+    const mnemonicContainer = document.getElementById('mnemonicContainer');
+
+    const mnemonicBase = [
+      { word: 'Fast', sql: 'FROM', color: 'indigo' },
+      { word: 'Jaguars', sql: 'JOIN', color: 'indigo' },
+      { word: 'Will', sql: 'WHERE', color: 'blue' },
+      { word: 'Grab', sql: 'GROUP BY', color: 'violet' },
+      { word: 'Heavy', sql: 'HAVING', color: 'amber' },
+      { word: 'Snacks', sql: 'SELECT', color: 'emerald' },
+      { word: 'During', sql: 'DISTINCT', color: 'teal', optional: true },
+      { word: 'On', sql: 'ORDER BY', altWord: 'Our', color: 'cyan' },
+      { word: 'Lunch', sql: 'LIMIT', color: 'slate' },
+    ];
+
+    function renderMnemonic() {
+      const showDistinct = toggleDistinct.checked;
+      mnemonicContainer.innerHTML = mnemonicBase
+        .filter(item => !item.optional || showDistinct)
+        .map(item => {
+          const displayWord = (showDistinct && item.altWord) ? item.altWord : item.word;
+          return `
+            <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-center min-w-[78px]">
+              <div class="text-base font-extrabold text-slate-900 dark:text-white"><span class="text-indigo-600 dark:text-indigo-400 underline decoration-2 underline-offset-2">${displayWord[0]}</span>${displayWord.slice(1)}</div>
+              <div class="text-[10px] font-mono font-semibold text-slate-500 dark:text-slate-400 mt-0.5">${item.sql}</div>
+            </div>
+          `;
+        }).join('');
+    }
+    toggleDistinct.addEventListener('change', renderMnemonic);
+    renderMnemonic();
+
+    // --- Copy Summary Phrase ---
+    const copyPhraseBtn = document.getElementById('copyPhraseBtn');
+    const copyPhraseLabel = document.getElementById('copyPhraseLabel');
+    const summaryPhraseText = document.getElementById('summaryPhraseText');
+
+    copyPhraseBtn.addEventListener('click', () => {
+      const textarea = document.createElement('textarea');
+      textarea.value = summaryPhraseText.innerText.trim();
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        copyPhraseLabel.textContent = 'Copied!';
+        setTimeout(() => { copyPhraseLabel.textContent = 'Copy Phrase'; }, 2000);
+      } catch (e) {
+        copyPhraseLabel.textContent = 'Press Ctrl+C';
+      }
+      document.body.removeChild(textarea);
+    });
+
+    // --- Scroll Spy ---
+    const sections = document.querySelectorAll('main section[id]');
+    const tocLinks = document.querySelectorAll('#desktopTocNav .toc-link');
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(sec => {
+        if (sec.getBoundingClientRect().top <= 140) current = sec.getAttribute('id');
+      });
+      tocLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === `#${current}`) link.classList.add('active');
+      });
+    }, { passive: true });
+  </script>
+</body>
+</html>
