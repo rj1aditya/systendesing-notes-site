@@ -1,1307 +1,2071 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cassandra NoSQL Database — Complete Interview Notes</title>
-  <style>
-    /* =========================================
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cassandra NoSQL Database — Complete Interview Notes</title>
+    <style>
+      /* =========================================
        DESIGN TOKENS & THEME VARIABLES
        ========================================= */
-    :root {
-      --bg: #f8fafc;
-      --bg-elevated: #ffffff;
-      --bg-subtle: #f1f5f9;
-      --bg-code: #0f172a;
-      --text: #0f172a;
-      --text-muted: #475569;
-      --text-faint: #64748b;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
+      :root {
+        --bg: #f8fafc;
+        --bg-elevated: #ffffff;
+        --bg-subtle: #f1f5f9;
+        --bg-code: #0f172a;
+        --text: #0f172a;
+        --text-muted: #475569;
+        --text-faint: #64748b;
+        --border: #e2e8f0;
+        --border-strong: #cbd5e1;
 
-      --accent: #0284c7;
-      --accent-soft: #e0f2fe;
-      --accent-text: #0369a1;
+        --accent: #0284c7;
+        --accent-soft: #e0f2fe;
+        --accent-text: #0369a1;
 
-      --indigo: #4f46e5;
-      --indigo-soft: #eef2ff;
-      --indigo-text: #4338ca;
+        --indigo: #4f46e5;
+        --indigo-soft: #eef2ff;
+        --indigo-text: #4338ca;
 
-      --danger: #dc2626;
-      --danger-soft: #fef2f2;
-      --danger-border: #fecaca;
-      --danger-text: #b91c1c;
+        --danger: #dc2626;
+        --danger-soft: #fef2f2;
+        --danger-border: #fecaca;
+        --danger-text: #b91c1c;
 
-      --success: #059669;
-      --success-soft: #ecfdf5;
-      --success-border: #a7f3d0;
-      --success-text: #047857;
+        --success: #059669;
+        --success-soft: #ecfdf5;
+        --success-border: #a7f3d0;
+        --success-text: #047857;
 
-      --warning: #d97706;
-      --warning-soft: #fffbeb;
-      --warning-border: #fde68a;
-      --warning-text: #b45309;
+        --warning: #d97706;
+        --warning-soft: #fffbeb;
+        --warning-border: #fde68a;
+        --warning-text: #b45309;
 
-      --purple: #7c3aed;
-      --purple-soft: #f5f3ff;
-      --purple-border: #ddd6fe;
-      --purple-text: #6d28d9;
+        --purple: #7c3aed;
+        --purple-soft: #f5f3ff;
+        --purple-border: #ddd6fe;
+        --purple-text: #6d28d9;
 
-      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
-      --radius-sm: 8px;
-      --radius-md: 12px;
-      --radius-lg: 16px;
+        --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+        --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+        --radius-sm: 8px;
+        --radius-md: 12px;
+        --radius-lg: 16px;
 
-      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-    }
+        --font-sans:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial, sans-serif;
+        --font-mono:
+          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+          "Liberation Mono", "Courier New", monospace;
+      }
 
-    html.dark {
-      --bg: #020617;
-      --bg-elevated: #0f172a;
-      --bg-subtle: #1e293b;
-      --bg-code: #020617;
-      --text: #f1f5f9;
-      --text-muted: #cbd5e1;
-      --text-faint: #94a3b8;
-      --border: #1e293b;
-      --border-strong: #334155;
+      html.dark {
+        --bg: #020617;
+        --bg-elevated: #0f172a;
+        --bg-subtle: #1e293b;
+        --bg-code: #020617;
+        --text: #f1f5f9;
+        --text-muted: #cbd5e1;
+        --text-faint: #94a3b8;
+        --border: #1e293b;
+        --border-strong: #334155;
 
-      --accent: #38bdf8;
-      --accent-soft: rgba(56, 189, 248, 0.14);
-      --accent-text: #7dd3fc;
+        --accent: #38bdf8;
+        --accent-soft: rgba(56, 189, 248, 0.14);
+        --accent-text: #7dd3fc;
 
-      --indigo: #818cf8;
-      --indigo-soft: rgba(129, 140, 248, 0.14);
-      --indigo-text: #a5b4fc;
+        --indigo: #818cf8;
+        --indigo-soft: rgba(129, 140, 248, 0.14);
+        --indigo-text: #a5b4fc;
 
-      --danger: #ef4444;
-      --danger-soft: rgba(239, 68, 68, 0.14);
-      --danger-border: rgba(239, 68, 68, 0.35);
-      --danger-text: #fca5a5;
+        --danger: #ef4444;
+        --danger-soft: rgba(239, 68, 68, 0.14);
+        --danger-border: rgba(239, 68, 68, 0.35);
+        --danger-text: #fca5a5;
 
-      --success: #10b981;
-      --success-soft: rgba(16, 185, 129, 0.14);
-      --success-border: rgba(16, 185, 129, 0.35);
-      --success-text: #6ee7b7;
+        --success: #10b981;
+        --success-soft: rgba(16, 185, 129, 0.14);
+        --success-border: rgba(16, 185, 129, 0.35);
+        --success-text: #6ee7b7;
 
-      --warning: #f59e0b;
-      --warning-soft: rgba(245, 158, 11, 0.14);
-      --warning-border: rgba(245, 158, 11, 0.35);
-      --warning-text: #fcd34d;
+        --warning: #f59e0b;
+        --warning-soft: rgba(245, 158, 11, 0.14);
+        --warning-border: rgba(245, 158, 11, 0.35);
+        --warning-text: #fcd34d;
 
-      --purple: #a78bfa;
-      --purple-soft: rgba(139, 92, 246, 0.15);
-      --purple-border: rgba(139, 92, 246, 0.35);
-      --purple-text: #c4b5fd;
+        --purple: #a78bfa;
+        --purple-soft: rgba(139, 92, 246, 0.15);
+        --purple-border: rgba(139, 92, 246, 0.35);
+        --purple-text: #c4b5fd;
 
-      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
-    }
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+        --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+      }
 
-    /* =========================================
+      /* =========================================
        BASE & RESET
        ========================================= */
-    *, *::before, *::after { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body {
-      margin: 0;
-      font-family: var(--font-sans);
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.65;
-      -webkit-font-smoothing: antialiased;
-      transition: background-color 0.2s ease, color 0.2s ease;
-    }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+        transition:
+          background-color 0.2s ease,
+          color 0.2s ease;
+      }
 
-    code, pre { font-family: var(--font-mono); }
-    code {
-      background: var(--bg-subtle);
-      color: var(--accent-text);
-      padding: 0.14em 0.38em;
-      border-radius: 5px;
-      font-size: 0.85em;
-      font-weight: 500;
-    }
+      code,
+      pre {
+        font-family: var(--font-mono);
+      }
+      code {
+        background: var(--bg-subtle);
+        color: var(--accent-text);
+        padding: 0.14em 0.38em;
+        border-radius: 5px;
+        font-size: 0.85em;
+        font-weight: 500;
+      }
 
-    pre {
-      background: var(--bg-code);
-      color: #e2e8f0;
-      padding: 0.95rem 1.1rem;
-      border-radius: var(--radius-md);
-      overflow-x: auto;
-      font-size: 0.82rem;
-      line-height: 1.55;
-      border: 1px solid var(--border-strong);
-      margin: 0.5rem 0;
-    }
-    pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+      pre {
+        background: var(--bg-code);
+        color: #e2e8f0;
+        padding: 0.95rem 1.1rem;
+        border-radius: var(--radius-md);
+        overflow-x: auto;
+        font-size: 0.82rem;
+        line-height: 1.55;
+        border: 1px solid var(--border-strong);
+        margin: 0.5rem 0;
+      }
+      pre code {
+        background: none;
+        color: inherit;
+        padding: 0;
+        font-size: inherit;
+      }
 
-    .kw { color: #f472b6; font-weight: 600; }
-    .ty { color: #7dd3fc; }
-    .cmt { color: #64748b; font-style: italic; }
+      .kw {
+        color: #f472b6;
+        font-weight: 600;
+      }
+      .ty {
+        color: #7dd3fc;
+      }
+      .cmt {
+        color: #64748b;
+        font-style: italic;
+      }
 
-    /* =========================================
+      /* =========================================
        HEADER & LAYOUT
        ========================================= */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      height: 64px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      padding: 0 1.25rem;
-      background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-    }
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        height: 64px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0 1.25rem;
+        background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+      }
 
-    .brand { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
-    .brand-icon {
-      width: 36px; height: 36px; border-radius: 10px;
-      background: linear-gradient(135deg, #0284c7, #4f46e5);
-      color: #ffffff;
-      display: flex; align-items: center; justify-content: center;
-      font-family: var(--font-mono); font-weight: 800; font-size: 0.72rem;
-      flex-shrink: 0; box-shadow: var(--shadow-sm);
-    }
-    .brand-title { font-size: 0.92rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .brand-sub { font-size: 0.74rem; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-width: 0;
+      }
+      .brand-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #0284c7, #4f46e5);
+        color: #ffffff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: var(--font-mono);
+        font-weight: 800;
+        font-size: 0.72rem;
+        flex-shrink: 0;
+        box-shadow: var(--shadow-sm);
+      }
+      .brand-title {
+        font-size: 0.92rem;
+        font-weight: 700;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .brand-sub {
+        font-size: 0.74rem;
+        color: var(--text-faint);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
 
-    .quick-chips {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      overflow-x: auto;
-      padding: 0.2rem 0;
-    }
-    .chip-link {
-      text-decoration: none;
-      font-size: 0.74rem;
-      font-weight: 600;
-      color: var(--text-muted);
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
-      padding: 0.3rem 0.65rem;
-      border-radius: 999px;
-      white-space: nowrap;
-      transition: all 0.15s ease;
-    }
-    .chip-link:hover { border-color: var(--accent); color: var(--accent-text); }
+      .quick-chips {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        overflow-x: auto;
+        padding: 0.2rem 0;
+      }
+      .chip-link {
+        text-decoration: none;
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: var(--text-muted);
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        padding: 0.3rem 0.65rem;
+        border-radius: 999px;
+        white-space: nowrap;
+        transition: all 0.15s ease;
+      }
+      .chip-link:hover {
+        border-color: var(--accent);
+        color: var(--accent-text);
+      }
 
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-      padding: 0.45rem 0.85rem;
-      border-radius: var(--radius-sm);
-      font-size: 0.8rem; font-weight: 600;
-      border: 1px solid var(--border-strong);
-      background: var(--bg-elevated);
-      color: var(--text);
-      cursor: pointer;
-      transition: all 0.15s ease;
-      white-space: nowrap;
-    }
-    .btn:hover { background: var(--bg-subtle); }
-    .btn-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
-    .btn-primary:hover { filter: brightness(1.08); background: var(--accent); }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.45rem 0.85rem;
+        border-radius: var(--radius-sm);
+        font-size: 0.8rem;
+        font-weight: 600;
+        border: 1px solid var(--border-strong);
+        background: var(--bg-elevated);
+        color: var(--text);
+        cursor: pointer;
+        transition: all 0.15s ease;
+        white-space: nowrap;
+      }
+      .btn:hover {
+        background: var(--bg-subtle);
+      }
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+      }
+      .btn-primary:hover {
+        filter: brightness(1.08);
+        background: var(--accent);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
 
-    .layout {
-      max-width: 1280px;
-      margin: 0 auto;
-      padding: 2rem 1.25rem 4.5rem;
-      display: flex;
-      gap: 2.5rem;
-      align-items: flex-start;
-    }
+      .layout {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 4.5rem;
+        display: flex;
+        gap: 2.5rem;
+        align-items: flex-start;
+      }
 
-    /* Sidebar TOC */
-    .sidebar {
-      width: 250px;
-      flex-shrink: 0;
-      position: sticky;
-      top: 86px;
-      max-height: calc(100vh - 108px);
-      overflow-y: auto;
-    }
-    .toc-heading {
-      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.08em; color: var(--text-faint);
-      margin: 0 0 0.65rem 0.75rem;
-    }
-    .toc-nav { display: flex; flex-direction: column; border-left: 1px solid var(--border); }
-    .toc-link {
-      display: block; padding: 0.38rem 0.75rem; margin-left: -1px;
-      border-left: 2px solid transparent;
-      font-size: 0.83rem; color: var(--text-faint);
-      text-decoration: none; transition: all 0.15s ease;
-    }
-    .toc-link:hover { color: var(--text); }
-    .toc-link.active { color: var(--accent); border-left-color: var(--accent); font-weight: 600; }
+      /* Sidebar TOC */
+      .sidebar {
+        width: 250px;
+        flex-shrink: 0;
+        position: sticky;
+        top: 86px;
+        max-height: calc(100vh - 108px);
+        overflow-y: auto;
+      }
+      .toc-heading {
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-faint);
+        margin: 0 0 0.65rem 0.75rem;
+      }
+      .toc-nav {
+        display: flex;
+        flex-direction: column;
+        border-left: 1px solid var(--border);
+      }
+      .toc-link {
+        display: block;
+        padding: 0.38rem 0.75rem;
+        margin-left: -1px;
+        border-left: 2px solid transparent;
+        font-size: 0.83rem;
+        color: var(--text-faint);
+        text-decoration: none;
+        transition: all 0.15s ease;
+      }
+      .toc-link:hover {
+        color: var(--text);
+      }
+      .toc-link.active {
+        color: var(--accent);
+        border-left-color: var(--accent);
+        font-weight: 600;
+      }
 
-    .main { flex: 1; min-width: 0; max-width: 900px; }
-    section { scroll-margin-top: 84px; margin-bottom: 3.75rem; }
+      .main {
+        flex: 1;
+        min-width: 0;
+        max-width: 900px;
+      }
+      section {
+        scroll-margin-top: 84px;
+        margin-bottom: 3.75rem;
+      }
 
-    .section-header { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 1rem; }
-    .step-num {
-      width: 28px; height: 28px; border-radius: 8px;
-      background: var(--accent-soft); color: var(--accent-text);
-      display: inline-flex; align-items: center; justify-content: center;
-      font-size: 0.8rem; font-weight: 800; flex-shrink: 0;
-    }
-    h2 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
-    h3 { font-size: 1.05rem; font-weight: 700; margin: 0 0 0.4rem; }
-    h4 { font-size: 0.92rem; font-weight: 700; margin: 0 0 0.3rem; }
-    p { margin: 0 0 0.8rem; color: var(--text-muted); }
+      .section-header {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        margin-bottom: 1rem;
+      }
+      .step-num {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--accent-soft);
+        color: var(--accent-text);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        font-weight: 800;
+        flex-shrink: 0;
+      }
+      h2 {
+        font-size: 1.55rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        margin: 0;
+      }
+      h3 {
+        font-size: 1.05rem;
+        font-weight: 700;
+        margin: 0 0 0.4rem;
+      }
+      h4 {
+        font-size: 0.92rem;
+        font-weight: 700;
+        margin: 0 0 0.3rem;
+      }
+      p {
+        margin: 0 0 0.8rem;
+        color: var(--text-muted);
+      }
 
-    /* =========================================
+      /* =========================================
        BADGES, CARDS, GRIDS
        ========================================= */
-    .badge {
-      display: inline-flex; align-items: center; gap: 0.35rem;
-      padding: 0.22rem 0.6rem; border-radius: 999px;
-      font-size: 0.72rem; font-weight: 700; white-space: nowrap;
-    }
-    .badge-accent { background: var(--accent-soft); color: var(--accent-text); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
-    .badge-success { background: var(--success-soft); color: var(--success-text); border: 1px solid var(--success-border); }
-    .badge-danger { background: var(--danger-soft); color: var(--danger-text); border: 1px solid var(--danger-border); }
-    .badge-warning { background: var(--warning-soft); color: var(--warning-text); border: 1px solid var(--warning-border); }
-    .badge-purple { background: var(--purple-soft); color: var(--purple-text); border: 1px solid var(--purple-border); }
-    .badge-indigo { background: var(--indigo-soft); color: var(--indigo-text); border: 1px solid color-mix(in srgb, var(--indigo) 30%, transparent); }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.22rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .badge-accent {
+        background: var(--accent-soft);
+        color: var(--accent-text);
+        border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+      }
+      .badge-success {
+        background: var(--success-soft);
+        color: var(--success-text);
+        border: 1px solid var(--success-border);
+      }
+      .badge-danger {
+        background: var(--danger-soft);
+        color: var(--danger-text);
+        border: 1px solid var(--danger-border);
+      }
+      .badge-warning {
+        background: var(--warning-soft);
+        color: var(--warning-text);
+        border: 1px solid var(--warning-border);
+      }
+      .badge-purple {
+        background: var(--purple-soft);
+        color: var(--purple-text);
+        border: 1px solid var(--purple-border);
+      }
+      .badge-indigo {
+        background: var(--indigo-soft);
+        color: var(--indigo-text);
+        border: 1px solid color-mix(in srgb, var(--indigo) 30%, transparent);
+      }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.85rem; }
-    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 1rem;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+      }
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.85rem;
+      }
+      .grid-5 {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 0.75rem;
+      }
 
-    .card {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 1.15rem 1.25rem;
-      box-shadow: var(--shadow-sm);
-    }
+      .card {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 1.15rem 1.25rem;
+        box-shadow: var(--shadow-sm);
+      }
 
-    .trait-strip { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 1.5rem; }
+      .trait-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin: 1rem 0 1.5rem;
+      }
 
-    /* Hero */
-    .hero {
-      padding-bottom: 2rem;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 3rem;
-    }
-    .hero h1 {
-      font-size: clamp(1.85rem, 4vw, 2.75rem);
-      font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;
-      margin: 0.5rem 0 0.85rem;
-    }
-    .hero-lead { font-size: 1.05rem; color: var(--text-muted); max-width: 720px; }
+      /* Hero */
+      .hero {
+        padding-bottom: 2rem;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 3rem;
+      }
+      .hero h1 {
+        font-size: clamp(1.85rem, 4vw, 2.75rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        line-height: 1.15;
+        margin: 0.5rem 0 0.85rem;
+      }
+      .hero-lead {
+        font-size: 1.05rem;
+        color: var(--text-muted);
+        max-width: 720px;
+      }
 
-    /* Roadmap Cards */
-    .roadmap-card {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 0.95rem;
-      box-shadow: var(--shadow-sm);
-      display: flex;
-      flex-direction: column;
-      gap: 0.4rem;
-    }
-    .roadmap-card.today {
-      border-color: var(--accent);
-      background: linear-gradient(180deg, var(--accent-soft) 0%, var(--bg-elevated) 55%);
-    }
-    .roadmap-card ul {
-      margin: 0; padding-left: 1.05rem;
-      font-size: 0.78rem; color: var(--text-muted);
-      line-height: 1.5;
-    }
-    .roadmap-card li { margin-bottom: 0.15rem; }
+      /* Roadmap Cards */
+      .roadmap-card {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 0.95rem;
+        box-shadow: var(--shadow-sm);
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+      }
+      .roadmap-card.today {
+        border-color: var(--accent);
+        background: linear-gradient(
+          180deg,
+          var(--accent-soft) 0%,
+          var(--bg-elevated) 55%
+        );
+      }
+      .roadmap-card ul {
+        margin: 0;
+        padding-left: 1.05rem;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        line-height: 1.5;
+      }
+      .roadmap-card li {
+        margin-bottom: 0.15rem;
+      }
 
-    /* =========================================
+      /* =========================================
        INTERACTIVE WRITE PATH VISUALIZER
        ========================================= */
-    .flow-wrap {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      overflow: hidden;
-      box-shadow: var(--shadow-sm);
-    }
-    .flow-toolbar {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
-      padding: 0.85rem 1.2rem;
-      background: var(--bg-subtle);
-      border-bottom: 1px solid var(--border);
-    }
-    .flow-pipeline {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem;
-      padding: 1.15rem 1.2rem;
-      border-bottom: 1px solid var(--border);
-    }
-    .stage-pill {
-      padding: 0.48rem 0.8rem;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border-strong);
-      background: var(--bg);
-      color: var(--text-muted);
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: all 0.18s ease;
-    }
-    .stage-pill:hover { border-color: var(--accent); color: var(--text); }
-    .stage-pill.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #ffffff;
-      box-shadow: var(--shadow-sm);
-      transform: translateY(-1px);
-    }
-    .stage-arrow { color: var(--text-faint); font-family: var(--font-mono); font-size: 0.85rem; }
-    .flow-detail { padding: 1.25rem; }
+      .flow-wrap {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        overflow: hidden;
+        box-shadow: var(--shadow-sm);
+      }
+      .flow-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.85rem 1.2rem;
+        background: var(--bg-subtle);
+        border-bottom: 1px solid var(--border);
+      }
+      .flow-pipeline {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 1.15rem 1.2rem;
+        border-bottom: 1px solid var(--border);
+      }
+      .stage-pill {
+        padding: 0.48rem 0.8rem;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-strong);
+        background: var(--bg);
+        color: var(--text-muted);
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.18s ease;
+      }
+      .stage-pill:hover {
+        border-color: var(--accent);
+        color: var(--text);
+      }
+      .stage-pill.active {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff;
+        box-shadow: var(--shadow-sm);
+        transform: translateY(-1px);
+      }
+      .stage-arrow {
+        color: var(--text-faint);
+        font-family: var(--font-mono);
+        font-size: 0.85rem;
+      }
+      .flow-detail {
+        padding: 1.25rem;
+      }
 
-    .mini-example {
-      margin-top: 0.8rem;
-      padding: 0.8rem 1rem;
-      border-radius: var(--radius-sm);
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      color: var(--text);
-      line-height: 1.55;
-    }
+      .mini-example {
+        margin-top: 0.8rem;
+        padding: 0.8rem 1rem;
+        border-radius: var(--radius-sm);
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        color: var(--text);
+        line-height: 1.55;
+      }
 
-    /* =========================================
+      /* =========================================
        ACCORDION (INTERVIEW Q&A)
        ========================================= */
-    .accordion { display: flex; flex-direction: column; gap: 0.6rem; }
-    .acc-item {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      overflow: hidden;
-    }
-    .acc-btn {
-      width: 100%; display: flex; align-items: center; justify-content: space-between;
-      gap: 1rem; padding: 0.9rem 1.15rem;
-      background: transparent; border: none; color: var(--text);
-      font-size: 0.92rem; font-weight: 700; text-align: left;
-      cursor: pointer; transition: background 0.15s ease;
-    }
-    .acc-btn:hover { background: var(--bg-subtle); }
-    .acc-icon { font-family: var(--font-mono); color: var(--accent); font-size: 1rem; transition: transform 0.2s ease; }
-    .acc-item.open .acc-icon { transform: rotate(45deg); }
-    .acc-body {
-      display: none;
-      padding: 0 1.15rem 1rem;
-      font-size: 0.88rem;
-      color: var(--text-muted);
-      border-top: 1px solid var(--border);
-      padding-top: 0.75rem;
-    }
-    .acc-item.open .acc-body { display: block; }
+      .accordion {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+      .acc-item {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        overflow: hidden;
+      }
+      .acc-btn {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.9rem 1.15rem;
+        background: transparent;
+        border: none;
+        color: var(--text);
+        font-size: 0.92rem;
+        font-weight: 700;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .acc-btn:hover {
+        background: var(--bg-subtle);
+      }
+      .acc-icon {
+        font-family: var(--font-mono);
+        color: var(--accent);
+        font-size: 1rem;
+        transition: transform 0.2s ease;
+      }
+      .acc-item.open .acc-icon {
+        transform: rotate(45deg);
+      }
+      .acc-body {
+        display: none;
+        padding: 0 1.15rem 1rem;
+        font-size: 0.88rem;
+        color: var(--text-muted);
+        border-top: 1px solid var(--border);
+        padding-top: 0.75rem;
+      }
+      .acc-item.open .acc-body {
+        display: block;
+      }
 
-    /* =========================================
+      /* =========================================
        CODE BLOCK HEADER & COPY
        ========================================= */
-    .code-wrap { position: relative; margin: 0.6rem 0; }
-    .code-head {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0.45rem 0.85rem;
-      background: #1e293b;
-      border: 1px solid var(--border-strong);
-      border-bottom: none;
-      border-radius: var(--radius-md) var(--radius-md) 0 0;
-      font-family: var(--font-mono); font-size: 0.72rem; color: #cbd5e1;
-    }
-    .code-wrap pre {
-      margin: 0;
-      border-radius: 0 0 var(--radius-md) var(--radius-md);
-      border-top: none;
-    }
-    .copy-mini {
-      background: #334155; color: #f1f5f9; border: none;
-      padding: 0.2rem 0.55rem; border-radius: 5px;
-      font-size: 0.7rem; font-weight: 600; cursor: pointer;
-    }
-    .copy-mini:hover { background: #475569; }
+      .code-wrap {
+        position: relative;
+        margin: 0.6rem 0;
+      }
+      .code-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.45rem 0.85rem;
+        background: #1e293b;
+        border: 1px solid var(--border-strong);
+        border-bottom: none;
+        border-radius: var(--radius-md) var(--radius-md) 0 0;
+        font-family: var(--font-mono);
+        font-size: 0.72rem;
+        color: #cbd5e1;
+      }
+      .code-wrap pre {
+        margin: 0;
+        border-radius: 0 0 var(--radius-md) var(--radius-md);
+        border-top: none;
+      }
+      .copy-mini {
+        background: #334155;
+        color: #f1f5f9;
+        border: none;
+        padding: 0.2rem 0.55rem;
+        border-radius: 5px;
+        font-size: 0.7rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .copy-mini:hover {
+        background: #475569;
+      }
 
-    /* =========================================
+      /* =========================================
        READ PATH FLOW
        ========================================= */
-    .read-flow {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem;
-      padding: 1rem;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      margin-bottom: 1rem;
-    }
-    .read-node {
-      padding: 0.45rem 0.75rem;
-      border-radius: var(--radius-sm);
-      font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;
-      background: var(--indigo-soft);
-      color: var(--indigo-text);
-      border: 1px solid color-mix(in srgb, var(--indigo) 30%, transparent);
-    }
-    .read-node.disk {
-      background: var(--warning-soft);
-      color: var(--warning-text);
-      border-color: var(--warning-border);
-    }
-    .read-node.ram {
-      background: var(--success-soft);
-      color: var(--success-text);
-      border-color: var(--success-border);
-    }
+      .read-flow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 1rem;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        margin-bottom: 1rem;
+      }
+      .read-node {
+        padding: 0.45rem 0.75rem;
+        border-radius: var(--radius-sm);
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        font-weight: 700;
+        background: var(--indigo-soft);
+        color: var(--indigo-text);
+        border: 1px solid color-mix(in srgb, var(--indigo) 30%, transparent);
+      }
+      .read-node.disk {
+        background: var(--warning-soft);
+        color: var(--warning-text);
+        border-color: var(--warning-border);
+      }
+      .read-node.ram {
+        background: var(--success-soft);
+        color: var(--success-text);
+        border-color: var(--success-border);
+      }
 
-    /* =========================================
+      /* =========================================
        GOLDEN RULE CALCULATOR
        ========================================= */
-    .calc-card {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-lg);
-      padding: 1.35rem;
-      box-shadow: var(--shadow-sm);
-    }
-    .calc-controls {
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem;
-      margin: 1rem 0;
-    }
-    .ctrl-box {
-      background: var(--bg-subtle);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 0.85rem;
-    }
-    .ctrl-label {
-      display: flex; justify-content: space-between; align-items: center;
-      font-size: 0.8rem; font-weight: 700; margin-bottom: 0.5rem;
-    }
-    .ctrl-val { font-family: var(--font-mono); font-size: 1rem; color: var(--accent-text); }
-    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
-    .calc-result {
-      padding: 1rem 1.2rem;
-      border-radius: var(--radius-md);
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;
-      font-family: var(--font-mono); font-size: 0.92rem; font-weight: 700;
-      border: 1px solid;
-    }
-    .calc-result.ok {
-      background: var(--success-soft);
-      border-color: var(--success-border);
-      color: var(--success-text);
-    }
-    .calc-result.fail {
-      background: var(--danger-soft);
-      border-color: var(--danger-border);
-      color: var(--danger-text);
-    }
+      .calc-card {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 1.35rem;
+        box-shadow: var(--shadow-sm);
+      }
+      .calc-controls {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 1rem;
+        margin: 1rem 0;
+      }
+      .ctrl-box {
+        background: var(--bg-subtle);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 0.85rem;
+      }
+      .ctrl-label {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 0.8rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+      }
+      .ctrl-val {
+        font-family: var(--font-mono);
+        font-size: 1rem;
+        color: var(--accent-text);
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+      .calc-result {
+        padding: 1rem 1.2rem;
+        border-radius: var(--radius-md);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        font-family: var(--font-mono);
+        font-size: 0.92rem;
+        font-weight: 700;
+        border: 1px solid;
+      }
+      .calc-result.ok {
+        background: var(--success-soft);
+        border-color: var(--success-border);
+        color: var(--success-text);
+      }
+      .calc-result.fail {
+        background: var(--danger-soft);
+        border-color: var(--danger-border);
+        color: var(--danger-text);
+      }
 
-    /* =========================================
+      /* =========================================
        CHEAT SHEET
        ========================================= */
-    .cheat-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 0.85rem;
-    }
-    .cheat-col {
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 1rem;
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      line-height: 1.65;
-    }
-    .cheat-col h4 {
-      font-family: var(--font-sans);
-      font-size: 0.82rem;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--accent-text);
-      margin-bottom: 0.55rem;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 0.35rem;
-    }
+      .cheat-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.85rem;
+      }
+      .cheat-col {
+        background: var(--bg-elevated);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 1rem;
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        line-height: 1.65;
+      }
+      .cheat-col h4 {
+        font-family: var(--font-sans);
+        font-size: 0.82rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--accent-text);
+        margin-bottom: 0.55rem;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 0.35rem;
+      }
 
-    /* Responsive */
-    @media (max-width: 1080px) {
-      .grid-5 { grid-template-columns: repeat(3, 1fr); }
-      .cheat-grid { grid-template-columns: repeat(2, 1fr); }
-      .quick-chips { display: none; }
-    }
-    @media (max-width: 900px) {
-      .sidebar { display: none; }
-      .grid-3 { grid-template-columns: repeat(2, 1fr); }
-      .grid-4 { grid-template-columns: repeat(2, 1fr); }
-    }
-    @media (max-width: 640px) {
-      .grid-2, .grid-3, .grid-4, .grid-5, .cheat-grid, .calc-controls { grid-template-columns: 1fr; }
-      .layout { padding: 1.25rem 0.9rem 3.5rem; }
-    }
-  </style>
-</head>
-<body>
-
-  <!-- Sticky Top Header -->
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-icon">C*</div>
-      <div style="min-width:0;">
-        <div class="brand-title">Cassandra NoSQL Database</div>
-        <div class="brand-sub">Complete Interview Notes</div>
+      /* Responsive */
+      @media (max-width: 1080px) {
+        .grid-5 {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .cheat-grid {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .quick-chips {
+          display: none;
+        }
+      }
+      @media (max-width: 900px) {
+        .sidebar {
+          display: none;
+        }
+        .grid-3 {
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .grid-4 {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      @media (max-width: 640px) {
+        .grid-2,
+        .grid-3,
+        .grid-4,
+        .grid-5,
+        .cheat-grid,
+        .calc-controls {
+          grid-template-columns: 1fr;
+        }
+        .layout {
+          padding: 1.25rem 0.9rem 3.5rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Sticky Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">C*</div>
+        <div style="min-width: 0">
+          <div class="brand-title">Cassandra NoSQL Database</div>
+          <div class="brand-sub">Complete Interview Notes</div>
+        </div>
       </div>
-    </div>
 
-    <nav class="quick-chips" aria-label="Quick Jump">
-      <a href="#roadmap" class="chip-link">Roadmap</a>
-      <a href="#write-path" class="chip-link">Write Path</a>
-      <a href="#read-path" class="chip-link">Read Path</a>
-      <a href="#data-model" class="chip-link">Keys &amp; Buckets</a>
-      <a href="#distributed" class="chip-link">Distributed</a>
-      <a href="#golden-rule" class="chip-link">R+W&gt;N</a>
-      <a href="#cheat-sheet" class="chip-link">Cheat Sheet</a>
-    </nav>
-
-    <button id="themeToggle" type="button" class="btn" aria-label="Toggle Dark or Light Mode">
-      <span id="themeIcon">🌙</span>
-      <span id="themeLabel">Dark</span>
-    </button>
-  </header>
-
-  <div class="layout">
-    <!-- Sticky Left Sidebar TOC -->
-    <aside class="sidebar">
-      <div class="toc-heading">Contents</div>
-      <nav class="toc-nav" id="tocNav">
-        <a href="#roadmap" class="toc-link active">1. Hero &amp; 5-Session Roadmap</a>
-        <a href="#write-path" class="toc-link">2. Part 1: Storage Engine (Write)</a>
-        <a href="#write-qa" class="toc-link">   • Write Path Interview Q&amp;A</a>
-        <a href="#read-path" class="toc-link">3. Part 2: Read Path</a>
-        <a href="#data-model" class="toc-link">   • Keys &amp; Hot Partition</a>
-        <a href="#distributed" class="toc-link">4. Part 3: Distributed Cassandra</a>
-        <a href="#golden-rule" class="toc-link">   • Consistency &amp; Golden Rule</a>
-        <a href="#cheat-sheet" class="toc-link">5. Strengths &amp; Cheat Sheet</a>
+      <nav class="quick-chips" aria-label="Quick Jump">
+        <a href="#roadmap" class="chip-link">Roadmap</a>
+        <a href="#write-path" class="chip-link">Write Path</a>
+        <a href="#read-path" class="chip-link">Read Path</a>
+        <a href="#data-model" class="chip-link">Keys &amp; Buckets</a>
+        <a href="#distributed" class="chip-link">Distributed</a>
+        <a href="#golden-rule" class="chip-link">R+W&gt;N</a>
+        <a href="#cheat-sheet" class="chip-link">Cheat Sheet</a>
       </nav>
-    </aside>
 
-    <!-- Main Study Guide -->
-    <main class="main">
+      <button
+        id="themeToggle"
+        type="button"
+        class="btn"
+        aria-label="Toggle Dark or Light Mode"
+      >
+        <span id="themeIcon">🌙</span>
+        <span id="themeLabel">Dark</span>
+      </button>
+    </header>
 
-      <!-- =========================================
+    <div class="layout">
+      <!-- Sticky Left Sidebar TOC -->
+      <aside class="sidebar">
+        <div class="toc-heading">Contents</div>
+        <nav class="toc-nav" id="tocNav">
+          <a href="#roadmap" class="toc-link active"
+            >1. Hero &amp; 5-Session Roadmap</a
+          >
+          <a href="#write-path" class="toc-link"
+            >2. Part 1: Storage Engine (Write)</a
+          >
+          <a href="#write-qa" class="toc-link">
+            • Write Path Interview Q&amp;A</a
+          >
+          <a href="#read-path" class="toc-link">3. Part 2: Read Path</a>
+          <a href="#data-model" class="toc-link"> • Keys &amp; Hot Partition</a>
+          <a href="#distributed" class="toc-link"
+            >4. Part 3: Distributed Cassandra</a
+          >
+          <a href="#golden-rule" class="toc-link">
+            • Consistency &amp; Golden Rule</a
+          >
+          <a href="#cheat-sheet" class="toc-link"
+            >5. Strengths &amp; Cheat Sheet</a
+          >
+        </nav>
+      </aside>
+
+      <!-- Main Study Guide -->
+      <main class="main">
+        <!-- =========================================
            1. HERO & 5-SESSION ROADMAP
            ========================================= -->
-      <section id="roadmap" class="hero">
-        <span class="badge badge-accent">Distributed NoSQL • Wide Column Database</span>
-        <h1>Cassandra NoSQL Database — Complete Interview Notes</h1>
-        <p class="hero-lead">
-          Structured across 5 focused sessions—covering the storage engine (write path), read path &amp; data modeling, distributed architecture, consistency tuning, and a 1-minute revision cheat sheet.
-        </p>
+        <section id="roadmap" class="hero">
+          <span class="badge badge-accent"
+            >Distributed NoSQL • Wide Column Database</span
+          >
+          <h1>Cassandra NoSQL Database — Complete Interview Notes</h1>
+          <p class="hero-lead">
+            Structured across 5 focused sessions—covering the storage engine
+            (write path), read path &amp; data modeling, distributed
+            architecture, consistency tuning, and a 1-minute revision cheat
+            sheet.
+          </p>
 
-        <div class="trait-strip">
-          <span class="badge badge-indigo">Massive scale (TBs to PBs)</span>
-          <span class="badge badge-success">Very high write throughput</span>
-          <span class="badge badge-accent">High availability</span>
-          <span class="badge badge-purple">No single point of failure</span>
-          <span class="badge badge-warning">Multi-data-center replication</span>
-        </div>
+          <div class="trait-strip">
+            <span class="badge badge-indigo">Massive scale (TBs to PBs)</span>
+            <span class="badge badge-success">Very high write throughput</span>
+            <span class="badge badge-accent">High availability</span>
+            <span class="badge badge-purple">No single point of failure</span>
+            <span class="badge badge-warning"
+              >Multi-data-center replication</span
+            >
+          </div>
 
-        <h3 style="margin-bottom:0.75rem;">Our 5-Session Cassandra Roadmap</h3>
-        <div class="grid-5">
-          <div class="roadmap-card today">
-            <span class="badge badge-accent" style="align-self:flex-start;">Session 1 • Today</span>
-            <ul>
-              <li>Why SQL slows on huge write traffic</li>
-              <li>Problem Cassandra solves</li>
-              <li>Basic architecture</li>
-              <li>Partition &amp; Clustering Key</li>
-              <li>Write Path (high level)</li>
-            </ul>
+          <h3 style="margin-bottom: 0.75rem">
+            Our 5-Session Cassandra Roadmap
+          </h3>
+          <div class="grid-5">
+            <div class="roadmap-card today">
+              <span class="badge badge-accent" style="align-self: flex-start"
+                >Session 1 • Today</span
+              >
+              <ul>
+                <li>Why SQL slows on huge write traffic</li>
+                <li>Problem Cassandra solves</li>
+                <li>Basic architecture</li>
+                <li>Partition &amp; Clustering Key</li>
+                <li>Write Path (high level)</li>
+              </ul>
+            </div>
+            <div class="roadmap-card">
+              <span class="badge badge-indigo" style="align-self: flex-start"
+                >Session 2</span
+              >
+              <ul>
+                <li>Commit Log</li>
+                <li>MemTable</li>
+                <li>SSTables</li>
+                <li>Flush</li>
+                <li>Compaction</li>
+              </ul>
+            </div>
+            <div class="roadmap-card">
+              <span class="badge badge-purple" style="align-self: flex-start"
+                >Session 3</span
+              >
+              <ul>
+                <li>Read Path</li>
+                <li>Bloom Filters</li>
+                <li>Index Summary</li>
+                <li>Partition Index</li>
+                <li>Why reads are slower</li>
+              </ul>
+            </div>
+            <div class="roadmap-card">
+              <span class="badge badge-warning" style="align-self: flex-start"
+                >Session 4</span
+              >
+              <ul>
+                <li>Replication</li>
+                <li>Token Ring</li>
+                <li>Virtual Nodes</li>
+                <li>Consistency Level</li>
+                <li>QUORUM &amp; RF</li>
+              </ul>
+            </div>
+            <div class="roadmap-card">
+              <span class="badge badge-success" style="align-self: flex-start"
+                >Session 5</span
+              >
+              <ul>
+                <li>Real interview questions</li>
+                <li>WhatsApp</li>
+                <li>Instagram</li>
+                <li>Uber</li>
+                <li>Kafka / SQL vs Cassandra</li>
+              </ul>
+            </div>
           </div>
-          <div class="roadmap-card">
-            <span class="badge badge-indigo" style="align-self:flex-start;">Session 2</span>
-            <ul>
-              <li>Commit Log</li>
-              <li>MemTable</li>
-              <li>SSTables</li>
-              <li>Flush</li>
-              <li>Compaction</li>
-            </ul>
-          </div>
-          <div class="roadmap-card">
-            <span class="badge badge-purple" style="align-self:flex-start;">Session 3</span>
-            <ul>
-              <li>Read Path</li>
-              <li>Bloom Filters</li>
-              <li>Index Summary</li>
-              <li>Partition Index</li>
-              <li>Why reads are slower</li>
-            </ul>
-          </div>
-          <div class="roadmap-card">
-            <span class="badge badge-warning" style="align-self:flex-start;">Session 4</span>
-            <ul>
-              <li>Replication</li>
-              <li>Token Ring</li>
-              <li>Virtual Nodes</li>
-              <li>Consistency Level</li>
-              <li>QUORUM &amp; RF</li>
-            </ul>
-          </div>
-          <div class="roadmap-card">
-            <span class="badge badge-success" style="align-self:flex-start;">Session 5</span>
-            <ul>
-              <li>Real interview questions</li>
-              <li>WhatsApp</li>
-              <li>Instagram</li>
-              <li>Uber</li>
-              <li>Kafka / SQL vs Cassandra</li>
-            </ul>
-          </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- =========================================
+        <!-- =========================================
            2. PART 1: STORAGE ENGINE (WRITE PATH)
            ========================================= -->
-      <section id="write-path">
-        <div class="section-header">
-          <span class="step-num">1</span>
-          <h2>Part 1: Storage Engine (Write Path)</h2>
-        </div>
-
-        <div class="card" style="margin-bottom:1.15rem;">
-          <h3>Why Cassandra?</h3>
-          <p style="font-size:0.9rem;">
-            A <strong>NoSQL Wide Column Database</strong> designed for <strong>high write throughput</strong>, <strong>horizontal scalability</strong>, and <strong>no single master</strong>. Ideal for append-heavy workloads:
-          </p>
-          <div class="trait-strip" style="margin:0.35rem 0 0;">
-            <span class="badge badge-accent">WhatsApp</span>
-            <span class="badge badge-purple">Instagram Feed</span>
-            <span class="badge badge-success">IoT</span>
-            <span class="badge badge-indigo">Time Series</span>
-            <span class="badge badge-warning">Logging</span>
-          </div>
-        </div>
-
-        <!-- SQL vs Cassandra Write Comparison -->
-        <div class="grid-2" style="margin-bottom:1.25rem;">
-          <div class="card" style="border-top:3px solid var(--danger);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-              <h3 style="margin:0; color:var(--danger-text);">SQL (MySQL) Write Path</h3>
-              <span class="badge badge-danger">Slower Writes</span>
-            </div>
-            <p style="font-size:0.84rem;">Each write may involve:</p>
-            <ul style="margin:0; padding-left:1.2rem; font-size:0.85rem; color:var(--text-muted); line-height:1.7;">
-              <li>B+ Tree updates</li>
-              <li><strong>Random disk writes</strong></li>
-              <li>Locks / Latches</li>
-              <li>Secondary index updates</li>
-              <li>Page splits</li>
-            </ul>
+        <section id="write-path">
+          <div class="section-header">
+            <span class="step-num">1</span>
+            <h2>Part 1: Storage Engine (Write Path)</h2>
           </div>
 
-          <div class="card" style="border-top:3px solid var(--success);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
-              <h3 style="margin:0; color:var(--success-text);">Cassandra Write Path</h3>
-              <span class="badge badge-success">Extremely Fast</span>
-            </div>
-            <div style="font-family:var(--font-mono); font-size:0.78rem; background:var(--bg-subtle); border:1px solid var(--border); border-radius:var(--radius-sm); padding:0.65rem 0.85rem; line-height:1.65;">
-              Client → Commit Log → MemTable (RAM) → <strong>ACK to Client</strong><br />
-              <span style="color:var(--text-faint);">Later:</span> MemTable → Flush → SSTable
-            </div>
-            <p style="font-size:0.84rem; margin:0.6rem 0 0;">
-              Very few random disk writes. Mostly <strong>sequential append</strong>.
+          <div class="card" style="margin-bottom: 1.15rem">
+            <h3>Why Cassandra?</h3>
+            <p style="font-size: 0.9rem">
+              A <strong>NoSQL Wide Column Database</strong> designed for
+              <strong>high write throughput</strong>,
+              <strong>horizontal scalability</strong>, and
+              <strong>no single master</strong>. Ideal for append-heavy
+              workloads:
             </p>
-          </div>
-        </div>
-
-        <!-- Interactive Write Path Visualizer -->
-        <div class="flow-wrap">
-          <div class="flow-toolbar">
-            <div style="display:flex; align-items:center; gap:0.6rem;">
-              <strong style="font-size:0.88rem;">Interactive Write Path Visualizer</strong>
-              <span id="wpStepBadge" class="badge badge-accent">Stage 1 / 7</span>
-            </div>
-            <div style="display:flex; gap:0.45rem;">
-              <button id="wpResetBtn" type="button" class="btn">Reset</button>
-              <button id="wpNextBtn" type="button" class="btn btn-primary">Next Step →</button>
+            <div class="trait-strip" style="margin: 0.35rem 0 0">
+              <span class="badge badge-accent">WhatsApp</span>
+              <span class="badge badge-purple">Instagram Feed</span>
+              <span class="badge badge-success">IoT</span>
+              <span class="badge badge-indigo">Time Series</span>
+              <span class="badge badge-warning">Logging</span>
             </div>
           </div>
 
-          <div class="flow-pipeline" id="wpPipeline"></div>
+          <!-- SQL vs Cassandra Write Comparison -->
+          <div class="grid-2" style="margin-bottom: 1.25rem">
+            <div class="card" style="border-top: 3px solid var(--danger)">
+              <div
+                style="
+                  display: flex;
+                  justify-content: space-between;
+                  align-items: center;
+                  margin-bottom: 0.5rem;
+                "
+              >
+                <h3 style="margin: 0; color: var(--danger-text)">
+                  SQL (MySQL) Write Path
+                </h3>
+                <span class="badge badge-danger">Slower Writes</span>
+              </div>
+              <p style="font-size: 0.84rem">Each write may involve:</p>
+              <ul
+                style="
+                  margin: 0;
+                  padding-left: 1.2rem;
+                  font-size: 0.85rem;
+                  color: var(--text-muted);
+                  line-height: 1.7;
+                "
+              >
+                <li>B+ Tree updates</li>
+                <li><strong>Random disk writes</strong></li>
+                <li>Locks / Latches</li>
+                <li>Secondary index updates</li>
+                <li>Page splits</li>
+              </ul>
+            </div>
 
-          <div class="flow-detail">
-            <h3 id="wpTitle" style="color:var(--accent-text);"></h3>
-            <p id="wpDesc" style="font-size:0.9rem; margin-bottom:0.3rem;"></p>
-            <div id="wpExample" class="mini-example"></div>
+            <div class="card" style="border-top: 3px solid var(--success)">
+              <div
+                style="
+                  display: flex;
+                  justify-content: space-between;
+                  align-items: center;
+                  margin-bottom: 0.5rem;
+                "
+              >
+                <h3 style="margin: 0; color: var(--success-text)">
+                  Cassandra Write Path
+                </h3>
+                <span class="badge badge-success">Extremely Fast</span>
+              </div>
+              <div
+                style="
+                  font-family: var(--font-mono);
+                  font-size: 0.78rem;
+                  background: var(--bg-subtle);
+                  border: 1px solid var(--border);
+                  border-radius: var(--radius-sm);
+                  padding: 0.65rem 0.85rem;
+                  line-height: 1.65;
+                "
+              >
+                Client → Commit Log → MemTable (RAM) →
+                <strong>ACK to Client</strong><br />
+                <span style="color: var(--text-faint)">Later:</span> MemTable →
+                Flush → SSTable
+              </div>
+              <p style="font-size: 0.84rem; margin: 0.6rem 0 0">
+                Very few random disk writes. Mostly
+                <strong>sequential append</strong>.
+              </p>
+            </div>
           </div>
-        </div>
 
-        <!-- Update & Delete (Tombstone) Deep Dive -->
-        <div class="grid-2" style="margin-top:1.15rem;">
-          <div class="card">
-            <h3>Updates Never Modify In Place</h3>
-            <p style="font-size:0.85rem;">Suppose <code>Message = SENT</code>, then later <code>Message = DELIVERED</code>. Cassandra does <strong>not</strong> update SSTable1; it writes a new version.</p>
-            <div class="mini-example">
-              SSTable1: 100 → SENT (t=10)<br />
-              SSTable2: 100 → DELIVERED (t=20)<br />
-              <span style="color:var(--success-text); font-weight:700;">Latest timestamp wins → DELIVERED</span>
+          <!-- Interactive Write Path Visualizer -->
+          <div class="flow-wrap">
+            <div class="flow-toolbar">
+              <div style="display: flex; align-items: center; gap: 0.6rem">
+                <strong style="font-size: 0.88rem"
+                  >Interactive Write Path Visualizer</strong
+                >
+                <span id="wpStepBadge" class="badge badge-accent"
+                  >Stage 1 / 7</span
+                >
+              </div>
+              <div style="display: flex; gap: 0.45rem">
+                <button id="wpResetBtn" type="button" class="btn">Reset</button>
+                <button id="wpNextBtn" type="button" class="btn btn-primary">
+                  Next Step →
+                </button>
+              </div>
             </div>
-          </div>
-          <div class="card">
-            <h3>Deletes Become Tombstones</h3>
-            <p style="font-size:0.85rem;">A delete is also another write called a <strong>Tombstone</strong>. Physical deletion happens later during Compaction.</p>
-            <div class="mini-example">
-              MessageID = 100<br />
-              Deleted = <span style="color:var(--danger-text); font-weight:700;">true</span><br />
-              Timestamp = 1700000123
-            </div>
-          </div>
-        </div>
 
-        <!-- Interview Questions Accordion -->
-        <div id="write-qa" style="margin-top:1.5rem;">
-          <h3 style="margin-bottom:0.75rem;">Write Path Interview Questions</h3>
-          <div class="accordion">
-            <div class="acc-item open">
-              <button type="button" class="acc-btn">Why Commit Log? <span class="acc-icon">+</span></button>
-              <div class="acc-body">For <strong>durability</strong>. MemTable lives in RAM, so if power fails, everything in RAM would be lost. Writing sequentially to the Commit Log on disk first ensures no acknowledged write is lost.</div>
-            </div>
-            <div class="acc-item">
-              <button type="button" class="acc-btn">Why MemTable? <span class="acc-icon">+</span></button>
-              <div class="acc-body">To absorb high write traffic in <strong>RAM</strong> at memory speed while keeping keys <strong>sorted</strong> in memory before flushing them sequentially to disk.</div>
-            </div>
-            <div class="acc-item">
-              <button type="button" class="acc-btn">Why Immutable SSTables? <span class="acc-icon">+</span></button>
-              <div class="acc-body">Immutability eliminates random in-place disk updates, locks, and page splits—turning updates and deletes into fast sequential writes (latest timestamp wins).</div>
-            </div>
-            <div class="acc-item">
-              <button type="button" class="acc-btn">Why Tombstones? <span class="acc-icon">+</span></button>
-              <div class="acc-body">Because SSTables are immutable and distributed nodes may be temporarily down. Writing a delete marker (Tombstone) guarantees deleted records don't reappear during reads or replication sync.</div>
-            </div>
-            <div class="acc-item">
-              <button type="button" class="acc-btn">Why Compaction? <span class="acc-icon">+</span></button>
-              <div class="acc-body">Over time, many SSTables accumulate on disk. Compaction merges them in the background—keeping only the latest version, discarding obsolete versions, removing expired Tombstones, and reducing read amplification.</div>
+            <div class="flow-pipeline" id="wpPipeline"></div>
+
+            <div class="flow-detail">
+              <h3 id="wpTitle" style="color: var(--accent-text)"></h3>
+              <p
+                id="wpDesc"
+                style="font-size: 0.9rem; margin-bottom: 0.3rem"
+              ></p>
+              <div id="wpExample" class="mini-example"></div>
             </div>
           </div>
-        </div>
-      </section>
 
-      <!-- =========================================
+          <!-- Update & Delete (Tombstone) Deep Dive -->
+          <div class="grid-2" style="margin-top: 1.15rem">
+            <div class="card">
+              <h3>Updates Never Modify In Place</h3>
+              <p style="font-size: 0.85rem">
+                Suppose <code>Message = SENT</code>, then later
+                <code>Message = DELIVERED</code>. Cassandra does
+                <strong>not</strong> update SSTable1; it writes a new version.
+              </p>
+              <div class="mini-example">
+                SSTable1: 100 → SENT (t=10)<br />
+                SSTable2: 100 → DELIVERED (t=20)<br />
+                <span style="color: var(--success-text); font-weight: 700"
+                  >Latest timestamp wins → DELIVERED</span
+                >
+              </div>
+            </div>
+            <div class="card">
+              <h3>Deletes Become Tombstones</h3>
+              <p style="font-size: 0.85rem">
+                A delete is also another write called a
+                <strong>Tombstone</strong>. Physical deletion happens later
+                during Compaction.
+              </p>
+              <div class="mini-example">
+                MessageID = 100<br />
+                Deleted =
+                <span style="color: var(--danger-text); font-weight: 700"
+                  >true</span
+                ><br />
+                Timestamp = 1700000123
+              </div>
+            </div>
+          </div>
+
+          <!-- Interview Questions Accordion -->
+          <div id="write-qa" style="margin-top: 1.5rem">
+            <h3 style="margin-bottom: 0.75rem">
+              Write Path Interview Questions
+            </h3>
+            <div class="accordion">
+              <div class="acc-item open">
+                <button type="button" class="acc-btn">
+                  Why Commit Log? <span class="acc-icon">+</span>
+                </button>
+                <div class="acc-body">
+                  For <strong>durability</strong>. MemTable lives in RAM, so if
+                  power fails, everything in RAM would be lost. Writing
+                  sequentially to the Commit Log on disk first ensures no
+                  acknowledged write is lost.
+                </div>
+              </div>
+              <div class="acc-item">
+                <button type="button" class="acc-btn">
+                  Why MemTable? <span class="acc-icon">+</span>
+                </button>
+                <div class="acc-body">
+                  To absorb high write traffic in <strong>RAM</strong> at memory
+                  speed while keeping keys <strong>sorted</strong> in memory
+                  before flushing them sequentially to disk.
+                </div>
+              </div>
+              <div class="acc-item">
+                <button type="button" class="acc-btn">
+                  Why Immutable SSTables? <span class="acc-icon">+</span>
+                </button>
+                <div class="acc-body">
+                  Immutability eliminates random in-place disk updates, locks,
+                  and page splits—turning updates and deletes into fast
+                  sequential writes (latest timestamp wins).
+                </div>
+              </div>
+              <div class="acc-item">
+                <button type="button" class="acc-btn">
+                  Why Tombstones? <span class="acc-icon">+</span>
+                </button>
+                <div class="acc-body">
+                  Because SSTables are immutable and distributed nodes may be
+                  temporarily down. Writing a delete marker (Tombstone)
+                  guarantees deleted records don't reappear during reads or
+                  replication sync.
+                </div>
+              </div>
+              <div class="acc-item">
+                <button type="button" class="acc-btn">
+                  Why Compaction? <span class="acc-icon">+</span>
+                </button>
+                <div class="acc-body">
+                  Over time, many SSTables accumulate on disk. Compaction merges
+                  them in the background—keeping only the latest version,
+                  discarding obsolete versions, removing expired Tombstones, and
+                  reducing read amplification.
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================
            3. PART 2: READ PATH & DATA MODEL
            ========================================= -->
-      <section id="read-path">
-        <div class="section-header">
-          <span class="step-num">2</span>
-          <h2>Part 2: Read Path &amp; Data Model</h2>
-        </div>
+        <section id="read-path">
+          <div class="section-header">
+            <span class="step-num">2</span>
+            <h2>Part 2: Read Path &amp; Data Model</h2>
+          </div>
 
-        <p style="font-size:0.92rem;">
-          <strong>Problem:</strong> Disk has <code>SSTable1</code>, <code>SSTable2</code>, <code>SSTable3</code>... A user queries <code>ConversationID = 100</code>. Should Cassandra open every SSTable? <strong>No.</strong>
-        </p>
+          <p style="font-size: 0.92rem">
+            <strong>Problem:</strong> Disk has <code>SSTable1</code>,
+            <code>SSTable2</code>, <code>SSTable3</code>... A user queries
+            <code>ConversationID = 100</code>. Should Cassandra open every
+            SSTable? <strong>No.</strong>
+          </p>
 
-        <!-- Visual Read Path Flow -->
-        <div class="read-flow" aria-label="Complete Read Path">
-          <span class="read-node">Client</span>
-          <span class="stage-arrow">→</span>
-          <span class="read-node">Coordinator</span>
-          <span class="stage-arrow">→</span>
-          <span class="read-node ram">MemTable (RAM)</span>
-          <span class="stage-arrow">→</span>
-          <span class="read-node ram">Bloom Filter</span>
-          <span class="stage-arrow">→</span>
-          <span class="read-node ram">Index Summary (RAM)</span>
-          <span class="stage-arrow">→</span>
-          <span class="read-node disk">Partition Index</span>
-          <span class="stage-arrow">→</span>
-          <span class="read-node disk">Byte Offset</span>
-          <span class="stage-arrow">→</span>
-          <span class="read-node disk" style="font-weight:800;">Data</span>
-        </div>
+          <!-- Visual Read Path Flow -->
+          <div class="read-flow" aria-label="Complete Read Path">
+            <span class="read-node">Client</span>
+            <span class="stage-arrow">→</span>
+            <span class="read-node">Coordinator</span>
+            <span class="stage-arrow">→</span>
+            <span class="read-node ram">MemTable (RAM)</span>
+            <span class="stage-arrow">→</span>
+            <span class="read-node ram">
+              <a
+                href="Bloom Filter.html"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Bloom filter
+              </a></span
+            >
+            <span class="stage-arrow">→</span>
+            <span class="read-node ram">Index Summary (RAM)</span>
+            <span class="stage-arrow">→</span>
+            <span class="read-node disk">Partition Index</span>
+            <span class="stage-arrow">→</span>
+            <span class="read-node disk">Byte Offset</span>
+            <span class="stage-arrow">→</span>
+            <span class="read-node disk" style="font-weight: 800">Data</span>
+          </div>
 
-        <div class="grid-3" style="margin-bottom:1.5rem;">
-          <div class="card">
-            <span class="badge badge-success" style="margin-bottom:0.5rem;">Huge I/O Saver</span>
-            <h3>Bloom Filter</h3>
-            <p style="font-size:0.84rem;">Answers: <em>“Should I open this SSTable?”</em></p>
-            <div class="mini-example" style="font-size:0.74rem;">
-              <strong>NO</strong> → 100% certain (never false negative)<br />
-              <strong>MAYBE</strong> → Might be present (can return false positives)
+          <div class="grid-3" style="margin-bottom: 1.5rem">
+            <div class="card">
+              <span class="badge badge-success" style="margin-bottom: 0.5rem"
+                >Huge I/O Saver</span
+              >
+              <h3>Bloom Filter</h3>
+              <p style="font-size: 0.84rem">
+                Answers: <em>“Should I open this SSTable?”</em>
+              </p>
+              <div class="mini-example" style="font-size: 0.74rem">
+                <strong>NO</strong> → 100% certain (never false negative)<br />
+                <strong>MAYBE</strong> → Might be present (can return false
+                positives)
+              </div>
+            </div>
+
+            <div class="card">
+              <span class="badge badge-warning" style="margin-bottom: 0.5rem"
+                >Direct Jump</span
+              >
+              <h3>Partition Index</h3>
+              <p style="font-size: 0.84rem">
+                Once an SSTable is opened, stores
+                <code>Partition Key → Byte Offset</code> so Cassandra jumps
+                straight to the data instead of scanning the entire file.
+              </p>
+            </div>
+
+            <div class="card">
+              <span class="badge badge-indigo" style="margin-bottom: 0.5rem"
+                >Index of Index</span
+              >
+              <h3>Index Summary</h3>
+              <p style="font-size: 0.84rem">
+                Partition Index can become huge. Cassandra keeps every
+                <strong>Nth entry in RAM</strong> to narrow down the Partition
+                Index lookup.
+              </p>
+              <div class="mini-example" style="font-size: 0.73rem">
+                Summary → Index → Offset → Data
+              </div>
             </div>
           </div>
 
-          <div class="card">
-            <span class="badge badge-warning" style="margin-bottom:0.5rem;">Direct Jump</span>
-            <h3>Partition Index</h3>
-            <p style="font-size:0.84rem;">Once an SSTable is opened, stores <code>Partition Key → Byte Offset</code> so Cassandra jumps straight to the data instead of scanning the entire file.</p>
-          </div>
+          <!-- Composite Primary Key & Hot Partition -->
+          <div id="data-model" style="scroll-margin-top: 88px">
+            <h3 style="margin-bottom: 0.5rem">Composite Primary Key</h3>
 
-          <div class="card">
-            <span class="badge badge-indigo" style="margin-bottom:0.5rem;">Index of Index</span>
-            <h3>Index Summary</h3>
-            <p style="font-size:0.84rem;">Partition Index can become huge. Cassandra keeps every <strong>Nth entry in RAM</strong> to narrow down the Partition Index lookup.</p>
-            <div class="mini-example" style="font-size:0.73rem;">Summary → Index → Offset → Data</div>
-          </div>
-        </div>
-
-        <!-- Composite Primary Key & Hot Partition -->
-        <div id="data-model" style="scroll-margin-top:88px;">
-          <h3 style="margin-bottom:0.5rem;">Composite Primary Key</h3>
-
-          <div class="code-wrap">
-            <div class="code-head">
-              <span>CQL — Chat Messages Table</span>
-              <button type="button" class="copy-mini" data-copy="cqlComposite">Copy</button>
-            </div>
-            <pre id="cqlComposite"><code><span class="kw">PRIMARY KEY</span> (
+            <div class="code-wrap">
+              <div class="code-head">
+                <span>CQL — Chat Messages Table</span>
+                <button
+                  type="button"
+                  class="copy-mini"
+                  data-copy="cqlComposite"
+                >
+                  Copy
+                </button>
+              </div>
+              <pre id="cqlComposite"><code><span class="kw">PRIMARY KEY</span> (
     <span class="ty">ConversationID</span>,   <span class="cmt">-- Partition Key: chooses which node stores data</span>
     <span class="ty">Timestamp</span>         <span class="cmt">-- Clustering Key: sorts rows inside the partition</span>
 );</code></pre>
-          </div>
+            </div>
 
-          <div class="grid-2" style="margin:1rem 0;">
-            <div class="card">
-              <h4>Partition Key (<code>ConversationID</code>)</h4>
-              <p style="font-size:0.84rem; margin:0;">Determines <strong>which node</strong> owns the data. Inside <code>Conversation123</code>, messages are stored already sorted by Timestamp: <code>09:00 → 09:01 → 09:05 → 09:10</code>.</p>
-            </div>
-            <div class="card" style="border-left:3px solid var(--success);">
-              <h4>Wrong vs. Right Partition Key</h4>
-              <p style="font-size:0.83rem; margin:0;">
-                <strong style="color:var(--danger-text);">✗ Wrong:</strong> <code>MessageID</code> — chat gets scattered across nodes; requires many lookups.<br />
-                <strong style="color:var(--success-text);">✓ Right:</strong> <code>ConversationID</code> — entire chat stays together on one partition.
-              </p>
-            </div>
-          </div>
-
-          <!-- Hot Partition & Time Bucket -->
-          <div class="card" style="border-left:4px solid var(--warning);">
-            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.5rem;">
-              <h3 style="margin:0;">Hot Partition &amp; Time Bucket Solution</h3>
-              <span class="badge badge-warning">Composite Partition Key</span>
-            </div>
-            <p style="font-size:0.85rem;">
-              <strong style="color:var(--danger-text);">Bad:</strong> One <code>ConversationID</code> with <strong>100 million messages</strong> creates one massive hot partition.
-            </p>
-            <div class="code-wrap">
-              <div class="code-head">
-                <span>CQL — Time Bucket Pattern</span>
-                <button type="button" class="copy-mini" data-copy="cqlBucket">Copy</button>
+            <div class="grid-2" style="margin: 1rem 0">
+              <div class="card">
+                <h4>Partition Key (<code>ConversationID</code>)</h4>
+                <p style="font-size: 0.84rem; margin: 0">
+                  Determines <strong>which node</strong> owns the data. Inside
+                  <code>Conversation123</code>, messages are stored already
+                  sorted by Timestamp:
+                  <code>09:00 → 09:01 → 09:05 → 09:10</code>.
+                </p>
               </div>
-              <pre id="cqlBucket"><code><span class="kw">PRIMARY KEY</span> (
+              <div class="card" style="border-left: 3px solid var(--success)">
+                <h4>Wrong vs. Right Partition Key</h4>
+                <p style="font-size: 0.83rem; margin: 0">
+                  <strong style="color: var(--danger-text)">✗ Wrong:</strong>
+                  <code>MessageID</code> — chat gets scattered across nodes;
+                  requires many lookups.<br />
+                  <strong style="color: var(--success-text)">✓ Right:</strong>
+                  <code>ConversationID</code> — entire chat stays together on
+                  one partition.
+                </p>
+              </div>
+            </div>
+
+            <!-- Hot Partition & Time Bucket -->
+            <div class="card" style="border-left: 4px solid var(--warning)">
+              <div
+                style="
+                  display: flex;
+                  flex-wrap: wrap;
+                  justify-content: space-between;
+                  align-items: center;
+                  gap: 0.5rem;
+                  margin-bottom: 0.5rem;
+                "
+              >
+                <h3 style="margin: 0">
+                  Hot Partition &amp; Time Bucket Solution
+                </h3>
+                <span class="badge badge-warning">Composite Partition Key</span>
+              </div>
+              <p style="font-size: 0.85rem">
+                <strong style="color: var(--danger-text)">Bad:</strong> One
+                <code>ConversationID</code> with
+                <strong>100 million messages</strong> creates one massive hot
+                partition.
+              </p>
+              <div class="code-wrap">
+                <div class="code-head">
+                  <span>CQL — Time Bucket Pattern</span>
+                  <button type="button" class="copy-mini" data-copy="cqlBucket">
+                    Copy
+                  </button>
+                </div>
+                <pre id="cqlBucket"><code><span class="kw">PRIMARY KEY</span> (
     (<span class="ty">ConversationID</span>, <span class="ty">Month</span>),   <span class="cmt">-- Composite Partition Key</span>
     <span class="ty">Timestamp</span>                  <span class="cmt">-- Clustering Key</span>
 );</code></pre>
-            </div>
-            <p style="font-size:0.83rem; margin:0.45rem 0 0;">
-              Now data splits cleanly into separate partitions: <code>Conversation-Jan</code>, <code>Conversation-Feb</code>, <code>Conversation-Mar</code>.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- =========================================
-           4. PART 3: DISTRIBUTED CASSANDRA
-           ========================================= -->
-      <section id="distributed">
-        <div class="section-header">
-          <span class="step-num">3</span>
-          <h2>Part 3: Distributed Cassandra</h2>
-        </div>
-        <p style="font-size:0.92rem;">One machine is never enough for TBs–PBs of data. Cassandra scales across <code>Node1 → Node2 → Node3 → Node4</code> using <strong>Consistent Hashing</strong> (same concept as URL Shorteners and Redis Cluster).</p>
-
-        <!-- Token Ring SVG + RF=3 -->
-        <div class="grid-2" style="align-items:center; margin-bottom:1.15rem;">
-          <div class="card" style="text-align:center;">
-            <svg viewBox="0 0 300 260" style="width:100%; max-width:290px; height:auto;">
-              <!-- Ring Circle -->
-              <circle cx="150" cy="130" r="88" fill="none" stroke="var(--border-strong)" stroke-width="10" />
-              <!-- Clockwise Replication Arc (Node2 -> Node3 -> Node4) -->
-              <path d="M 238 130 A 88 88 0 0 1 150 218" fill="none" stroke="#10b981" stroke-width="10" stroke-linecap="round" />
-              <path d="M 150 218 A 88 88 0 0 1 62 130" fill="none" stroke="#38bdf8" stroke-width="10" stroke-dasharray="6 5" stroke-linecap="round" />
-
-              <!-- Center Label -->
-              <text x="150" y="122" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700" font-family="var(--font-sans)">Token Ring</text>
-              <text x="150" y="138" text-anchor="middle" fill="var(--text-faint)" font-size="10" font-family="var(--font-mono)">RF = 3 (Clockwise)</text>
-              <text x="150" y="154" text-anchor="middle" fill="#10b981" font-size="9" font-weight="700" font-family="var(--font-mono)">Hash → Node Owner</text>
-
-              <!-- Node 1 (Top: 0-250) -->
-              <circle cx="150" cy="42" r="24" fill="var(--bg-elevated)" stroke="var(--accent)" stroke-width="2.5" />
-              <text x="150" y="40" text-anchor="middle" fill="var(--text)" font-size="10" font-weight="700">Node1</text>
-              <text x="150" y="52" text-anchor="middle" fill="var(--text-faint)" font-size="8" font-family="var(--font-mono)">0–250</text>
-
-              <!-- Node 2 (Right: 251-500 Primary) -->
-              <circle cx="238" cy="130" r="26" fill="#0284c7" stroke="#0369a1" stroke-width="2.5" />
-              <text x="238" y="127" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="700">Node2</text>
-              <text x="238" y="139" text-anchor="middle" fill="#e0f2fe" font-size="8" font-family="var(--font-mono)">251–500</text>
-              <text x="238" y="96" text-anchor="middle" fill="var(--accent-text)" font-size="9" font-weight="700">Primary</text>
-
-              <!-- Node 3 (Bottom: 501-750 Replica) -->
-              <circle cx="150" cy="218" r="24" fill="var(--bg-elevated)" stroke="#10b981" stroke-width="2.5" />
-              <text x="150" y="216" text-anchor="middle" fill="var(--text)" font-size="10" font-weight="700">Node3</text>
-              <text x="150" y="228" text-anchor="middle" fill="var(--text-faint)" font-size="8" font-family="var(--font-mono)">501–750</text>
-              <text x="150" y="253" text-anchor="middle" fill="var(--success-text)" font-size="9" font-weight="700">Replica 1</text>
-
-              <!-- Node 4 (Left: 751-999 Replica) -->
-              <circle cx="62" cy="130" r="24" fill="var(--bg-elevated)" stroke="#10b981" stroke-width="2.5" />
-              <text x="62" y="128" text-anchor="middle" fill="var(--text)" font-size="10" font-weight="700">Node4</text>
-              <text x="62" y="140" text-anchor="middle" fill="var(--text-faint)" font-size="8" font-family="var(--font-mono)">751–999</text>
-              <text x="62" y="96" text-anchor="middle" fill="var(--success-text)" font-size="9" font-weight="700">Replica 2</text>
-            </svg>
-          </div>
-
-          <div style="display:flex; flex-direction:column; gap:0.85rem;">
-            <div class="card">
-              <h3>Virtual Nodes (vnodes)</h3>
-              <p style="font-size:0.83rem; margin-bottom:0.4rem;">Instead of one large range, each node owns <strong>many small ranges</strong>.</p>
-              <div class="trait-strip" style="margin:0;">
-                <span class="badge badge-success">Better load balancing</span>
-                <span class="badge badge-accent">Easier scaling</span>
-                <span class="badge badge-indigo">Less data movement</span>
-                <span class="badge badge-purple">Better failure recovery</span>
               </div>
-            </div>
-            <div class="card">
-              <h3>Coordinator Node</h3>
-              <p style="font-size:0.83rem; margin:0;">
-                Client connects to <strong>ANY node</strong>—that node becomes the Coordinator. It calculates the token, finds replicas, sends writes, collects ACKs, and returns the response. The client never knows where data lives.
+              <p style="font-size: 0.83rem; margin: 0.45rem 0 0">
+                Now data splits cleanly into separate partitions:
+                <code>Conversation-Jan</code>, <code>Conversation-Feb</code>,
+                <code>Conversation-Mar</code>.
               </p>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Consistency Levels & Golden Rule Calculator -->
-        <div id="golden-rule" style="scroll-margin-top:88px;">
-          <h3 style="margin-bottom:0.65rem;">Consistency Levels</h3>
-          <div class="grid-3" style="margin-bottom:1.15rem;">
-            <div class="card" style="border-top:3px solid var(--success);">
-              <h4 style="color:var(--success-text);">ONE</h4>
-              <p style="font-size:0.83rem; margin:0;">Wait for <strong>1 ACK</strong>. Fastest latency, lowest consistency.</p>
+        <!-- =========================================
+           4. PART 3: DISTRIBUTED CASSANDRA
+           ========================================= -->
+        <section id="distributed">
+          <div class="section-header">
+            <span class="step-num">3</span>
+            <h2>Part 3: Distributed Cassandra</h2>
+          </div>
+          <p style="font-size: 0.92rem">
+            One machine is never enough for TBs–PBs of data. Cassandra scales
+            across <code>Node1 → Node2 → Node3 → Node4</code> using
+            <strong>Consistent Hashing</strong> (same concept as URL Shorteners
+            and Redis Cluster).
+          </p>
+
+          <!-- Token Ring SVG + RF=3 -->
+          <div
+            class="grid-2"
+            style="align-items: center; margin-bottom: 1.15rem"
+          >
+            <div class="card" style="text-align: center">
+              <svg
+                viewBox="0 0 300 260"
+                style="width: 100%; max-width: 290px; height: auto"
+              >
+                <!-- Ring Circle -->
+                <circle
+                  cx="150"
+                  cy="130"
+                  r="88"
+                  fill="none"
+                  stroke="var(--border-strong)"
+                  stroke-width="10"
+                />
+                <!-- Clockwise Replication Arc (Node2 -> Node3 -> Node4) -->
+                <path
+                  d="M 238 130 A 88 88 0 0 1 150 218"
+                  fill="none"
+                  stroke="#10b981"
+                  stroke-width="10"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M 150 218 A 88 88 0 0 1 62 130"
+                  fill="none"
+                  stroke="#38bdf8"
+                  stroke-width="10"
+                  stroke-dasharray="6 5"
+                  stroke-linecap="round"
+                />
+
+                <!-- Center Label -->
+                <text
+                  x="150"
+                  y="122"
+                  text-anchor="middle"
+                  fill="var(--text)"
+                  font-size="11"
+                  font-weight="700"
+                  font-family="var(--font-sans)"
+                >
+                  Token Ring
+                </text>
+                <text
+                  x="150"
+                  y="138"
+                  text-anchor="middle"
+                  fill="var(--text-faint)"
+                  font-size="10"
+                  font-family="var(--font-mono)"
+                >
+                  RF = 3 (Clockwise)
+                </text>
+                <text
+                  x="150"
+                  y="154"
+                  text-anchor="middle"
+                  fill="#10b981"
+                  font-size="9"
+                  font-weight="700"
+                  font-family="var(--font-mono)"
+                >
+                  Hash → Node Owner
+                </text>
+
+                <!-- Node 1 (Top: 0-250) -->
+                <circle
+                  cx="150"
+                  cy="42"
+                  r="24"
+                  fill="var(--bg-elevated)"
+                  stroke="var(--accent)"
+                  stroke-width="2.5"
+                />
+                <text
+                  x="150"
+                  y="40"
+                  text-anchor="middle"
+                  fill="var(--text)"
+                  font-size="10"
+                  font-weight="700"
+                >
+                  Node1
+                </text>
+                <text
+                  x="150"
+                  y="52"
+                  text-anchor="middle"
+                  fill="var(--text-faint)"
+                  font-size="8"
+                  font-family="var(--font-mono)"
+                >
+                  0–250
+                </text>
+
+                <!-- Node 2 (Right: 251-500 Primary) -->
+                <circle
+                  cx="238"
+                  cy="130"
+                  r="26"
+                  fill="#0284c7"
+                  stroke="#0369a1"
+                  stroke-width="2.5"
+                />
+                <text
+                  x="238"
+                  y="127"
+                  text-anchor="middle"
+                  fill="#ffffff"
+                  font-size="10"
+                  font-weight="700"
+                >
+                  Node2
+                </text>
+                <text
+                  x="238"
+                  y="139"
+                  text-anchor="middle"
+                  fill="#e0f2fe"
+                  font-size="8"
+                  font-family="var(--font-mono)"
+                >
+                  251–500
+                </text>
+                <text
+                  x="238"
+                  y="96"
+                  text-anchor="middle"
+                  fill="var(--accent-text)"
+                  font-size="9"
+                  font-weight="700"
+                >
+                  Primary
+                </text>
+
+                <!-- Node 3 (Bottom: 501-750 Replica) -->
+                <circle
+                  cx="150"
+                  cy="218"
+                  r="24"
+                  fill="var(--bg-elevated)"
+                  stroke="#10b981"
+                  stroke-width="2.5"
+                />
+                <text
+                  x="150"
+                  y="216"
+                  text-anchor="middle"
+                  fill="var(--text)"
+                  font-size="10"
+                  font-weight="700"
+                >
+                  Node3
+                </text>
+                <text
+                  x="150"
+                  y="228"
+                  text-anchor="middle"
+                  fill="var(--text-faint)"
+                  font-size="8"
+                  font-family="var(--font-mono)"
+                >
+                  501–750
+                </text>
+                <text
+                  x="150"
+                  y="253"
+                  text-anchor="middle"
+                  fill="var(--success-text)"
+                  font-size="9"
+                  font-weight="700"
+                >
+                  Replica 1
+                </text>
+
+                <!-- Node 4 (Left: 751-999 Replica) -->
+                <circle
+                  cx="62"
+                  cy="130"
+                  r="24"
+                  fill="var(--bg-elevated)"
+                  stroke="#10b981"
+                  stroke-width="2.5"
+                />
+                <text
+                  x="62"
+                  y="128"
+                  text-anchor="middle"
+                  fill="var(--text)"
+                  font-size="10"
+                  font-weight="700"
+                >
+                  Node4
+                </text>
+                <text
+                  x="62"
+                  y="140"
+                  text-anchor="middle"
+                  fill="var(--text-faint)"
+                  font-size="8"
+                  font-family="var(--font-mono)"
+                >
+                  751–999
+                </text>
+                <text
+                  x="62"
+                  y="96"
+                  text-anchor="middle"
+                  fill="var(--success-text)"
+                  font-size="9"
+                  font-weight="700"
+                >
+                  Replica 2
+                </text>
+              </svg>
             </div>
-            <div class="card" style="border-top:3px solid var(--accent);">
-              <h4 style="color:var(--accent-text);">QUORUM (Most Common)</h4>
-              <p style="font-size:0.83rem; margin:0;">Wait for <strong>majority</strong>. With <code>RF = 3</code>, needs <strong>2 ACKs</strong>.</p>
-            </div>
-            <div class="card" style="border-top:3px solid var(--purple);">
-              <h4 style="color:var(--purple-text);">ALL</h4>
-              <p style="font-size:0.83rem; margin:0;">Wait for <strong>all ACKs</strong>. Strongest consistency, highest latency.</p>
+
+            <div style="display: flex; flex-direction: column; gap: 0.85rem">
+              <div class="card">
+                <h3>Virtual Nodes (vnodes)</h3>
+                <p style="font-size: 0.83rem; margin-bottom: 0.4rem">
+                  Instead of one large range, each node owns
+                  <strong>many small ranges</strong>.
+                </p>
+                <div class="trait-strip" style="margin: 0">
+                  <span class="badge badge-success">Better load balancing</span>
+                  <span class="badge badge-accent">Easier scaling</span>
+                  <span class="badge badge-indigo">Less data movement</span>
+                  <span class="badge badge-purple"
+                    >Better failure recovery</span
+                  >
+                </div>
+              </div>
+              <div class="card">
+                <h3>Coordinator Node</h3>
+                <p style="font-size: 0.83rem; margin: 0">
+                  Client connects to <strong>ANY node</strong>—that node becomes
+                  the Coordinator. It calculates the token, finds replicas,
+                  sends writes, collects ACKs, and returns the response. The
+                  client never knows where data lives.
+                </p>
+              </div>
             </div>
           </div>
 
-          <div class="calc-card">
-            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem;">
-              <div>
-                <h3 style="margin:0;">Interactive Golden Rule Calculator</h3>
-                <p style="font-size:0.84rem; margin:0.15rem 0 0;">Formula: <code>Read CL + Write CL &gt; Replication Factor</code></p>
+          <!-- Consistency Levels & Golden Rule Calculator -->
+          <div id="golden-rule" style="scroll-margin-top: 88px">
+            <h3 style="margin-bottom: 0.65rem">Consistency Levels</h3>
+            <div class="grid-3" style="margin-bottom: 1.15rem">
+              <div class="card" style="border-top: 3px solid var(--success)">
+                <h4 style="color: var(--success-text)">ONE</h4>
+                <p style="font-size: 0.83rem; margin: 0">
+                  Wait for <strong>1 ACK</strong>. Fastest latency, lowest
+                  consistency.
+                </p>
               </div>
-              <span class="badge badge-indigo">Strong Consistency Overlap</span>
+              <div class="card" style="border-top: 3px solid var(--accent)">
+                <h4 style="color: var(--accent-text)">QUORUM (Most Common)</h4>
+                <p style="font-size: 0.83rem; margin: 0">
+                  Wait for <strong>majority</strong>. With <code>RF = 3</code>,
+                  needs <strong>2 ACKs</strong>.
+                </p>
+              </div>
+              <div class="card" style="border-top: 3px solid var(--purple)">
+                <h4 style="color: var(--purple-text)">ALL</h4>
+                <p style="font-size: 0.83rem; margin: 0">
+                  Wait for <strong>all ACKs</strong>. Strongest consistency,
+                  highest latency.
+                </p>
+              </div>
             </div>
 
-            <div class="calc-controls">
-              <div class="ctrl-box">
-                <div class="ctrl-label"><span>Replication Factor (RF)</span><span class="ctrl-val" id="rfVal">3</span></div>
-                <input type="range" id="rfRange" min="1" max="5" value="3" />
+            <div class="calc-card">
+              <div
+                style="
+                  display: flex;
+                  flex-wrap: wrap;
+                  justify-content: space-between;
+                  align-items: center;
+                  gap: 0.5rem;
+                "
+              >
+                <div>
+                  <h3 style="margin: 0">Interactive Golden Rule Calculator</h3>
+                  <p style="font-size: 0.84rem; margin: 0.15rem 0 0">
+                    Formula:
+                    <code>Read CL + Write CL &gt; Replication Factor</code>
+                  </p>
+                </div>
+                <span class="badge badge-indigo"
+                  >Strong Consistency Overlap</span
+                >
               </div>
-              <div class="ctrl-box">
-                <div class="ctrl-label"><span>Read CL (R)</span><span class="ctrl-val" id="rVal">2</span></div>
-                <input type="range" id="rRange" min="1" max="5" value="2" />
-              </div>
-              <div class="ctrl-box">
-                <div class="ctrl-label"><span>Write CL (W)</span><span class="ctrl-val" id="wVal">2</span></div>
-                <input type="range" id="wRange" min="1" max="5" value="2" />
-              </div>
-            </div>
 
-            <div id="calcResult" class="calc-result ok">
-              <span id="calcFormula">R (2) + W (2) = 4 &gt; RF (3)</span>
-              <span id="calcStatus">✓ Overlap Guaranteed (Strong Consistency)</span>
+              <div class="calc-controls">
+                <div class="ctrl-box">
+                  <div class="ctrl-label">
+                    <span>Replication Factor (RF)</span
+                    ><span class="ctrl-val" id="rfVal">3</span>
+                  </div>
+                  <input type="range" id="rfRange" min="1" max="5" value="3" />
+                </div>
+                <div class="ctrl-box">
+                  <div class="ctrl-label">
+                    <span>Read CL (R)</span
+                    ><span class="ctrl-val" id="rVal">2</span>
+                  </div>
+                  <input type="range" id="rRange" min="1" max="5" value="2" />
+                </div>
+                <div class="ctrl-box">
+                  <div class="ctrl-label">
+                    <span>Write CL (W)</span
+                    ><span class="ctrl-val" id="wVal">2</span>
+                  </div>
+                  <input type="range" id="wRange" min="1" max="5" value="2" />
+                </div>
+              </div>
+
+              <div id="calcResult" class="calc-result ok">
+                <span id="calcFormula">R (2) + W (2) = 4 &gt; RF (3)</span>
+                <span id="calcStatus"
+                  >✓ Overlap Guaranteed (Strong Consistency)</span
+                >
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <!-- =========================================
+        <!-- =========================================
            5. WHY CASSANDRA? & 1-MINUTE CHEAT SHEET
            ========================================= -->
-      <section id="cheat-sheet">
-        <div class="section-header">
-          <span class="step-num">4</span>
-          <h2>Why Cassandra? &amp; 1-Minute Cheat Sheet</h2>
-        </div>
-
-        <div class="card" style="margin-bottom:1.25rem;">
-          <h3 style="margin-bottom:0.55rem;">7 Core Strengths</h3>
-          <div class="trait-strip" style="margin:0;">
-            <span class="badge badge-success">✔ High Write Throughput</span>
-            <span class="badge badge-success">✔ Horizontal Scaling</span>
-            <span class="badge badge-success">✔ Automatic Replication</span>
-            <span class="badge badge-success">✔ No Single Master</span>
-            <span class="badge badge-success">✔ High Availability</span>
-            <span class="badge badge-success">✔ Tunable Consistency</span>
-            <span class="badge badge-success">✔ Excellent for Append-only Workloads</span>
+        <section id="cheat-sheet">
+          <div class="section-header">
+            <span class="step-num">4</span>
+            <h2>Why Cassandra? &amp; 1-Minute Cheat Sheet</h2>
           </div>
-        </div>
 
-        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.65rem;">
-          <h3 style="margin:0;">1-Minute Interview Revision Cheat Sheet</h3>
-          <button id="copyCheatBtn" type="button" class="btn btn-primary">Copy Cheat Sheet</button>
-        </div>
+          <div class="card" style="margin-bottom: 1.25rem">
+            <h3 style="margin-bottom: 0.55rem">7 Core Strengths</h3>
+            <div class="trait-strip" style="margin: 0">
+              <span class="badge badge-success">✔ High Write Throughput</span>
+              <span class="badge badge-success">✔ Horizontal Scaling</span>
+              <span class="badge badge-success">✔ Automatic Replication</span>
+              <span class="badge badge-success">✔ No Single Master</span>
+              <span class="badge badge-success">✔ High Availability</span>
+              <span class="badge badge-success">✔ Tunable Consistency</span>
+              <span class="badge badge-success"
+                >✔ Excellent for Append-only Workloads</span
+              >
+            </div>
+          </div>
 
-        <div class="cheat-grid" id="cheatSheetText">
-          <div class="cheat-col">
-            <h4>Write Path</h4>
-            Commit Log<br />↓<br />MemTable<br />↓<br />Flush<br />↓<br />Immutable SSTable<br />↓<br />Compaction
+          <div
+            style="
+              display: flex;
+              flex-wrap: wrap;
+              justify-content: space-between;
+              align-items: center;
+              gap: 0.5rem;
+              margin-bottom: 0.65rem;
+            "
+          >
+            <h3 style="margin: 0">1-Minute Interview Revision Cheat Sheet</h3>
+            <button id="copyCheatBtn" type="button" class="btn btn-primary">
+              Copy Cheat Sheet
+            </button>
           </div>
-          <div class="cheat-col">
-            <h4>Read Path</h4>
-            MemTable<br />↓<br />Bloom Filter<br />↓<br />Index Summary<br />↓<br />Partition Index<br />↓<br />Data
-          </div>
-          <div class="cheat-col">
-            <h4>Composite Key</h4>
-            PRIMARY KEY (<br />&nbsp;ConversationID,<br />&nbsp;Timestamp<br />)<br /><br />Partition Key → ConversationID<br />Clustering Key → Timestamp
-          </div>
-          <div class="cheat-col">
-            <h4>Distributed</h4>
-            Partition Key<br />↓<br />Hash<br />↓<br />Token Ring<br />↓<br />Replica<br />↓<br />Coordinator<br />↓<br />Consistency Level
-          </div>
-        </div>
-      </section>
 
-    </main>
-  </div>
+          <div class="cheat-grid" id="cheatSheetText">
+            <div class="cheat-col">
+              <h4>Write Path</h4>
+              Commit Log<br />↓<br />MemTable<br />↓<br />Flush<br />↓<br />Immutable
+              SSTable<br />↓<br />Compaction
+            </div>
+            <div class="cheat-col">
+              <h4>Read Path</h4>
+              MemTable<br />↓<br />Bloom Filter<br />↓<br />Index Summary<br />↓<br />Partition
+              Index<br />↓<br />Data
+            </div>
+            <div class="cheat-col">
+              <h4>Composite Key</h4>
+              PRIMARY KEY (<br />&nbsp;ConversationID,<br />&nbsp;Timestamp<br />)<br /><br />Partition
+              Key → ConversationID<br />Clustering Key → Timestamp
+            </div>
+            <div class="cheat-col">
+              <h4>Distributed</h4>
+              Partition Key<br />↓<br />Hash<br />↓<br />Token Ring<br />↓<br />Replica<br />↓<br />Coordinator<br />↓<br />Consistency
+              Level
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
 
-  <script>
-    /* =========================================
+    <script>
+      /* =========================================
        DARK / LIGHT MODE TOGGLE
        ========================================= */
-    const htmlEl = document.documentElement;
-    const themeToggle = document.getElementById('themeToggle');
-    const themeIcon = document.getElementById('themeIcon');
-    const themeLabel = document.getElementById('themeLabel');
+      const htmlEl = document.documentElement;
+      const themeToggle = document.getElementById("themeToggle");
+      const themeIcon = document.getElementById("themeIcon");
+      const themeLabel = document.getElementById("themeLabel");
 
-    function setTheme(mode) {
-      if (mode === 'dark') {
-        htmlEl.classList.add('dark');
-        themeIcon.textContent = '☀️';
-        themeLabel.textContent = 'Light';
-      } else {
-        htmlEl.classList.remove('dark');
-        themeIcon.textContent = '🌙';
-        themeLabel.textContent = 'Dark';
+      function setTheme(mode) {
+        if (mode === "dark") {
+          htmlEl.classList.add("dark");
+          themeIcon.textContent = "☀️";
+          themeLabel.textContent = "Light";
+        } else {
+          htmlEl.classList.remove("dark");
+          themeIcon.textContent = "🌙";
+          themeLabel.textContent = "Dark";
+        }
+        localStorage.setItem("cassandra-theme", mode);
       }
-      localStorage.setItem('cassandra-theme', mode);
-    }
 
-    const savedTheme = localStorage.getItem('cassandra-theme') ||
-      (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    setTheme(savedTheme);
-    themeToggle.addEventListener('click', () => {
-      setTheme(htmlEl.classList.contains('dark') ? 'light' : 'dark');
-    });
+      const savedTheme =
+        localStorage.getItem("cassandra-theme") ||
+        (window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light");
+      setTheme(savedTheme);
+      themeToggle.addEventListener("click", () => {
+        setTheme(htmlEl.classList.contains("dark") ? "light" : "dark");
+      });
 
-    /* =========================================
+      /* =========================================
        INTERACTIVE WRITE PATH VISUALIZER
        ========================================= */
-    const wpStages = [
-      {
-        label: 'Commit Log',
-        title: '1. Commit Log (Durability)',
-        desc: 'Why can’t Cassandra write only to MemTable? Because MemTable is in RAM—if power fails, everything is lost. So Cassandra first appends sequentially to the Commit Log on disk, then writes to MemTable.',
-        example: 'Client Write → Sequential append to Commit Log on disk (fast, durable).'
-      },
-      {
-        label: 'MemTable',
-        title: '2. MemTable (RAM)',
-        desc: 'Stored in RAM, mutable, receives all writes, and stays sorted in memory. Once written here (after Commit Log), Cassandra immediately returns ACK to the Client.',
-        example: 'MemTable (RAM): sorted keys, mutable → ACK returned to Client immediately!'
-      },
-      {
-        label: 'Flush',
-        title: '3. Flush (No Write Blocking)',
-        desc: 'When MemTable reaches its threshold (e.g., 500 MB), Cassandra does NOT stop writes. It marks the old MemTable immutable, creates a brand-new MemTable for incoming writes, and flushes the old one in the background.',
-        example: 'Old MemTable (500 MB, Immutable) → Flushing to disk | New MemTable → Accepting writes.'
-      },
-      {
-        label: 'Immutable SSTable',
-        title: '4. Immutable SSTable (On Disk)',
-        desc: 'Flushing creates a Sorted String Table (SSTable) on disk. SSTables are completely immutable and never modified in place.',
-        example: 'SSTable1 written sequentially to disk. Never updated or overwritten.'
-      },
-      {
-        label: 'Multiple SSTables',
-        title: '5. Multiple SSTables Accumulate',
-        desc: 'Updates and deletes (Tombstones) are written as new versions into newer SSTables rather than modifying old ones.',
-        example: 'SSTable1: 100 → SENT (t=10) | SSTable2: 100 → DELIVERED (t=20) | SSTable3: 100 → Tombstone (t=30)'
-      },
-      {
-        label: 'Compaction',
-        title: '6. Compaction (Background Merge)',
-        desc: 'Cassandra periodically merges multiple SSTables to reduce read amplification, keep only the latest version of each key, discard obsolete versions, and remove expired Tombstones.',
-        example: 'Merge(SSTable1, SSTable2, SSTable3) → Drop old versions & expired Tombstones.'
-      },
-      {
-        label: 'Merged SSTable',
-        title: '7. Merged SSTable',
-        desc: 'A clean, compact SSTable replaces the older fragmented SSTables—keeping disk usage lean and read latency low.',
-        example: 'Result: Fewer SSTables to inspect during Bloom Filter & Partition Index reads.'
+      const wpStages = [
+        {
+          label: "Commit Log",
+          title: "1. Commit Log (Durability)",
+          desc: "Why can’t Cassandra write only to MemTable? Because MemTable is in RAM—if power fails, everything is lost. So Cassandra first appends sequentially to the Commit Log on disk, then writes to MemTable.",
+          example:
+            "Client Write → Sequential append to Commit Log on disk (fast, durable).",
+        },
+        {
+          label: "MemTable",
+          title: "2. MemTable (RAM)",
+          desc: "Stored in RAM, mutable, receives all writes, and stays sorted in memory. Once written here (after Commit Log), Cassandra immediately returns ACK to the Client.",
+          example:
+            "MemTable (RAM): sorted keys, mutable → ACK returned to Client immediately!",
+        },
+        {
+          label: "Flush",
+          title: "3. Flush (No Write Blocking)",
+          desc: "When MemTable reaches its threshold (e.g., 500 MB), Cassandra does NOT stop writes. It marks the old MemTable immutable, creates a brand-new MemTable for incoming writes, and flushes the old one in the background.",
+          example:
+            "Old MemTable (500 MB, Immutable) → Flushing to disk | New MemTable → Accepting writes.",
+        },
+        {
+          label: "Immutable SSTable",
+          title: "4. Immutable SSTable (On Disk)",
+          desc: "Flushing creates a Sorted String Table (SSTable) on disk. SSTables are completely immutable and never modified in place.",
+          example:
+            "SSTable1 written sequentially to disk. Never updated or overwritten.",
+        },
+        {
+          label: "Multiple SSTables",
+          title: "5. Multiple SSTables Accumulate",
+          desc: "Updates and deletes (Tombstones) are written as new versions into newer SSTables rather than modifying old ones.",
+          example:
+            "SSTable1: 100 → SENT (t=10) | SSTable2: 100 → DELIVERED (t=20) | SSTable3: 100 → Tombstone (t=30)",
+        },
+        {
+          label: "Compaction",
+          title: "6. Compaction (Background Merge)",
+          desc: "Cassandra periodically merges multiple SSTables to reduce read amplification, keep only the latest version of each key, discard obsolete versions, and remove expired Tombstones.",
+          example:
+            "Merge(SSTable1, SSTable2, SSTable3) → Drop old versions & expired Tombstones.",
+        },
+        {
+          label: "Merged SSTable",
+          title: "7. Merged SSTable",
+          desc: "A clean, compact SSTable replaces the older fragmented SSTables—keeping disk usage lean and read latency low.",
+          example:
+            "Result: Fewer SSTables to inspect during Bloom Filter & Partition Index reads.",
+        },
+      ];
+
+      let wpIndex = 0;
+      const wpPipeline = document.getElementById("wpPipeline");
+      const wpStepBadge = document.getElementById("wpStepBadge");
+      const wpTitle = document.getElementById("wpTitle");
+      const wpDesc = document.getElementById("wpDesc");
+      const wpExample = document.getElementById("wpExample");
+      const wpPrevReset = document.getElementById("wpResetBtn");
+      const wpNextBtn = document.getElementById("wpNextBtn");
+
+      function renderWritePath() {
+        wpPipeline.innerHTML = wpStages
+          .map((s, idx) => {
+            const arrow =
+              idx < wpStages.length - 1
+                ? '<span class="stage-arrow">→</span>'
+                : "";
+            return `<button type="button" class="stage-pill ${idx === wpIndex ? "active" : ""}" data-wp="${idx}">${s.label}</button>${arrow}`;
+          })
+          .join("");
+
+        wpPipeline.querySelectorAll(".stage-pill").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            wpIndex = parseInt(btn.getAttribute("data-wp"), 10);
+            renderWritePath();
+          });
+        });
+
+        const cur = wpStages[wpIndex];
+        wpStepBadge.textContent = `Stage ${wpIndex + 1} / ${wpStages.length}`;
+        wpTitle.textContent = cur.title;
+        wpDesc.textContent = cur.desc;
+        wpExample.textContent = cur.example;
+        wpNextBtn.disabled = wpIndex >= wpStages.length - 1;
       }
-    ];
 
-    let wpIndex = 0;
-    const wpPipeline = document.getElementById('wpPipeline');
-    const wpStepBadge = document.getElementById('wpStepBadge');
-    const wpTitle = document.getElementById('wpTitle');
-    const wpDesc = document.getElementById('wpDesc');
-    const wpExample = document.getElementById('wpExample');
-    const wpPrevReset = document.getElementById('wpResetBtn');
-    const wpNextBtn = document.getElementById('wpNextBtn');
-
-    function renderWritePath() {
-      wpPipeline.innerHTML = wpStages.map((s, idx) => {
-        const arrow = idx < wpStages.length - 1 ? '<span class="stage-arrow">→</span>' : '';
-        return `<button type="button" class="stage-pill ${idx === wpIndex ? 'active' : ''}" data-wp="${idx}">${s.label}</button>${arrow}`;
-      }).join('');
-
-      wpPipeline.querySelectorAll('.stage-pill').forEach(btn => {
-        btn.addEventListener('click', () => {
-          wpIndex = parseInt(btn.getAttribute('data-wp'), 10);
+      wpNextBtn.addEventListener("click", () => {
+        if (wpIndex < wpStages.length - 1) {
+          wpIndex++;
           renderWritePath();
+        }
+      });
+      wpPrevReset.addEventListener("click", () => {
+        wpIndex = 0;
+        renderWritePath();
+      });
+      renderWritePath();
+
+      /* =========================================
+       ACCORDION (INTERVIEW Q&A)
+       ========================================= */
+      document.querySelectorAll(".acc-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          btn.parentElement.classList.toggle("open");
         });
       });
 
-      const cur = wpStages[wpIndex];
-      wpStepBadge.textContent = `Stage ${wpIndex + 1} / ${wpStages.length}`;
-      wpTitle.textContent = cur.title;
-      wpDesc.textContent = cur.desc;
-      wpExample.textContent = cur.example;
-      wpNextBtn.disabled = wpIndex >= wpStages.length - 1;
-    }
-
-    wpNextBtn.addEventListener('click', () => {
-      if (wpIndex < wpStages.length - 1) { wpIndex++; renderWritePath(); }
-    });
-    wpPrevReset.addEventListener('click', () => { wpIndex = 0; renderWritePath(); });
-    renderWritePath();
-
-    /* =========================================
-       ACCORDION (INTERVIEW Q&A)
-       ========================================= */
-    document.querySelectorAll('.acc-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        btn.parentElement.classList.toggle('open');
-      });
-    });
-
-    /* =========================================
+      /* =========================================
        INTERACTIVE GOLDEN RULE CALCULATOR
        ========================================= */
-    const rfRange = document.getElementById('rfRange');
-    const rRange = document.getElementById('rRange');
-    const wRange = document.getElementById('wRange');
-    const rfVal = document.getElementById('rfVal');
-    const rVal = document.getElementById('rVal');
-    const wVal = document.getElementById('wVal');
-    const calcResult = document.getElementById('calcResult');
-    const calcFormula = document.getElementById('calcFormula');
-    const calcStatus = document.getElementById('calcStatus');
+      const rfRange = document.getElementById("rfRange");
+      const rRange = document.getElementById("rRange");
+      const wRange = document.getElementById("wRange");
+      const rfVal = document.getElementById("rfVal");
+      const rVal = document.getElementById("rVal");
+      const wVal = document.getElementById("wVal");
+      const calcResult = document.getElementById("calcResult");
+      const calcFormula = document.getElementById("calcFormula");
+      const calcStatus = document.getElementById("calcStatus");
 
-    function updateGoldenRule() {
-      const rf = parseInt(rfRange.value, 10);
-      rRange.max = rf;
-      wRange.max = rf;
-      if (parseInt(rRange.value, 10) > rf) rRange.value = rf;
-      if (parseInt(wRange.value, 10) > rf) wRange.value = rf;
+      function updateGoldenRule() {
+        const rf = parseInt(rfRange.value, 10);
+        rRange.max = rf;
+        wRange.max = rf;
+        if (parseInt(rRange.value, 10) > rf) rRange.value = rf;
+        if (parseInt(wRange.value, 10) > rf) wRange.value = rf;
 
-      const r = parseInt(rRange.value, 10);
-      const w = parseInt(wRange.value, 10);
-      rfVal.textContent = rf;
-      rVal.textContent = r;
-      wVal.textContent = w;
+        const r = parseInt(rRange.value, 10);
+        const w = parseInt(wRange.value, 10);
+        rfVal.textContent = rf;
+        rVal.textContent = r;
+        wVal.textContent = w;
 
-      const sum = r + w;
-      const strong = sum > rf;
-      calcFormula.textContent = `R (${r}) + W (${w}) = ${sum} ${strong ? '>' : '≤'} RF (${rf})`;
-      if (strong) {
-        calcResult.className = 'calc-result ok';
-        calcStatus.textContent = '✓ Overlap Guaranteed (Strong Consistency)';
-      } else {
-        calcResult.className = 'calc-result fail';
-        calcStatus.textContent = '✗ No Overlap Guaranteed (Eventual Consistency)';
+        const sum = r + w;
+        const strong = sum > rf;
+        calcFormula.textContent = `R (${r}) + W (${w}) = ${sum} ${strong ? ">" : "≤"} RF (${rf})`;
+        if (strong) {
+          calcResult.className = "calc-result ok";
+          calcStatus.textContent = "✓ Overlap Guaranteed (Strong Consistency)";
+        } else {
+          calcResult.className = "calc-result fail";
+          calcStatus.textContent =
+            "✗ No Overlap Guaranteed (Eventual Consistency)";
+        }
       }
-    }
 
-    [rfRange, rRange, wRange].forEach(el => el.addEventListener('input', updateGoldenRule));
-    updateGoldenRule();
+      [rfRange, rRange, wRange].forEach((el) =>
+        el.addEventListener("input", updateGoldenRule),
+      );
+      updateGoldenRule();
 
-    /* =========================================
+      /* =========================================
        COPY HELPERS
        ========================================= */
-    function copyText(text, btn, orig) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        btn.textContent = 'Copied!';
-        setTimeout(() => { btn.textContent = orig; }, 1800);
-      } catch (e) {
-        btn.textContent = 'Ctrl+C';
+      function copyText(text, btn, orig) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          btn.textContent = "Copied!";
+          setTimeout(() => {
+            btn.textContent = orig;
+          }, 1800);
+        } catch (e) {
+          btn.textContent = "Ctrl+C";
+        }
+        document.body.removeChild(ta);
       }
-      document.body.removeChild(ta);
-    }
 
-    document.querySelectorAll('.copy-mini').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const el = document.getElementById(btn.getAttribute('data-copy'));
-        if (el) copyText(el.innerText.trim(), btn, 'Copy');
+      document.querySelectorAll(".copy-mini").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const el = document.getElementById(btn.getAttribute("data-copy"));
+          if (el) copyText(el.innerText.trim(), btn, "Copy");
+        });
       });
-    });
 
-    const copyCheatBtn = document.getElementById('copyCheatBtn');
-    copyCheatBtn.addEventListener('click', () => {
-      const text = [
-        'CASSANDRA 1-MINUTE CHEAT SHEET',
-        'Write Path: Commit Log -> MemTable -> Flush -> Immutable SSTable -> Compaction',
-        'Read Path: MemTable -> Bloom Filter -> Index Summary -> Partition Index -> Data',
-        'Composite Key: PRIMARY KEY (ConversationID, Timestamp) | Partition Key=ConversationID, Clustering Key=Timestamp',
-        'Distributed: Partition Key -> Hash -> Token Ring -> Replica -> Coordinator -> Consistency Level',
-        'Golden Rule: Read CL + Write CL > Replication Factor (e.g., RF=3, R=2, W=2 -> 2+2>3)'
-      ].join('\n');
-      copyText(text, copyCheatBtn, 'Copy Cheat Sheet');
-    });
+      const copyCheatBtn = document.getElementById("copyCheatBtn");
+      copyCheatBtn.addEventListener("click", () => {
+        const text = [
+          "CASSANDRA 1-MINUTE CHEAT SHEET",
+          "Write Path: Commit Log -> MemTable -> Flush -> Immutable SSTable -> Compaction",
+          "Read Path: MemTable -> Bloom Filter -> Index Summary -> Partition Index -> Data",
+          "Composite Key: PRIMARY KEY (ConversationID, Timestamp) | Partition Key=ConversationID, Clustering Key=Timestamp",
+          "Distributed: Partition Key -> Hash -> Token Ring -> Replica -> Coordinator -> Consistency Level",
+          "Golden Rule: Read CL + Write CL > Replication Factor (e.g., RF=3, R=2, W=2 -> 2+2>3)",
+        ].join("\n");
+        copyText(text, copyCheatBtn, "Copy Cheat Sheet");
+      });
 
-    /* =========================================
+      /* =========================================
        SCROLL SPY FOR SIDEBAR TOC
        ========================================= */
-    const sections = document.querySelectorAll('main section[id], #write-qa, #data-model, #golden-rule');
-    const tocLinks = document.querySelectorAll('.toc-link');
-    window.addEventListener('scroll', () => {
-      let current = 'roadmap';
-      sections.forEach(sec => {
-        if (sec.getBoundingClientRect().top <= 140) {
-          current = sec.getAttribute('id');
-        }
-      });
-      tocLinks.forEach(link => {
-        link.classList.toggle('active', link.getAttribute('href') === `#${current}`);
-      });
-    }, { passive: true });
-  </script>
-</body>
+      const sections = document.querySelectorAll(
+        "main section[id], #write-qa, #data-model, #golden-rule",
+      );
+      const tocLinks = document.querySelectorAll(".toc-link");
+      window.addEventListener(
+        "scroll",
+        () => {
+          let current = "roadmap";
+          sections.forEach((sec) => {
+            if (sec.getBoundingClientRect().top <= 140) {
+              current = sec.getAttribute("id");
+            }
+          });
+          tocLinks.forEach((link) => {
+            link.classList.toggle(
+              "active",
+              link.getAttribute("href") === `#${current}`,
+            );
+          });
+        },
+        { passive: true },
+      );
+    </script>
+  </body>
 </html>

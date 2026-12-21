@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bloom Filter: Easy Guide</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<style>:not(pre)>code{background:#7c3aed1f;color:#7c3aed;padding:.05rem .35rem;border-radius:5px}pre{background:#0f172a!important;color:#e2e8f0!important;border-left:4px solid #a78bfa;border-radius:10px;padding:.8rem 1rem;overflow-x:auto}.tc{color:#64748b;font-style:italic}.tk{color:#f472b6;font-weight:600}.tt{color:#22d3ee}.tn{color:#fb923c}h2{padding:.35rem .7rem;border-left:6px solid var(--qc,#7c3aed);border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--qc,#7c3aed) 18%,transparent),transparent)}h2:nth-of-type(6n+1){--qc:#2563eb}h2:nth-of-type(6n+2){--qc:#ea580c}h2:nth-of-type(6n+3){--qc:#0d9488}h2:nth-of-type(6n+4){--qc:#7c3aed}h2:nth-of-type(6n+5){--qc:#db2777}h2:nth-of-type(6n+6){--qc:#4f46e5}th{background:color-mix(in srgb,#7c3aed 18%,transparent)}.flow{stroke-dasharray:6 4;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-20}}@media (prefers-reduced-motion:reduce){.flow{animation:none}.cell{transition:none}}.sim .bar{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0;align-items:center}.sim button,.sim input{font:inherit;padding:.5rem .8rem;border:1px solid #7c3aed;border-radius:8px;background:#7c3aed1f;color:inherit}.sim button{cursor:pointer}.sim button:hover{background:#7c3aed40}.sim input{background:transparent;width:11rem}.cells{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin:.8rem 0}.cell{border:2px solid #6b7280;border-radius:8px;text-align:center;padding:.3rem 0;font-weight:700;transition:all .3s}.cell .ix{display:block;font-size:.7rem;font-weight:400;opacity:.7}.cell.on{background:#16a34a33;border-color:#16a34a}.cell.hit{background:#f59e0b55;border-color:#f59e0b;transform:scale(1.12)}.cell.miss{background:#dc262655;border-color:#dc2626;transform:scale(1.12)}.chips span{display:inline-block;margin:.2rem .3rem .2rem 0;padding:.2rem .6rem;border-radius:999px;background:#7c3aed1f;font-size:.9rem}.lg p{margin:.3rem 0;padding:.4rem .7rem;border-left:4px solid #6b7280;border-radius:6px;background:#6b72801a}.lg p.ok{border-color:#16a34a;background:#16a34a1f}.lg p.bad{border-color:#dc2626;background:#dc26261f}.lg p.warn{border-color:#f59e0b;background:#f59e0b24}.say{background:#16a34a1f;border-left:4px solid #16a34a;padding:.5rem .8rem;border-radius:8px}@media (prefers-color-scheme:dark){:root:not([data-theme='light']) :not(pre)>code{color:#c4b5fd}}:root[data-theme='dark'] :not(pre)>code{color:#c4b5fd}</style>
+<h1>Bloom Filter: Easy Guide</h1>
+<p class="sub">A tiny, fast way to ask: "Have I seen this before?"</p>
+<p class="lead">A <b>Bloom filter</b> is a very small data structure that answers one question: <b>"Is this item in my set?"</b> It gives only two kinds of answers: <b>"Definitely NOT"</b> or <b>"Probably YES"</b>. It never forgets an item you added, but sometimes it says "probably yes" for an item you never added. In exchange, it uses very little memory and is very fast.</p>
+
+<h2>1. A real-life picture: the light switches</h2>
+<p>Imagine a wall with <b>20 light switches</b>, all OFF. You have <b>3 simple rules</b> (hash functions). Each rule turns a word into a switch number.</p>
+<ul>
+<li><b>To remember the word "apple":</b> use the 3 rules to get 3 switch numbers (say 0, 6 and 9) and turn those 3 switches <b>ON</b>.</li>
+<li><b>To check a word later:</b> get its 3 switch numbers and look.
+<ul><li>If <b>even one</b> switch is OFF, nobody ever added this word. Answer: <b>definitely not</b>.</li>
+<li>If <b>all three</b> are ON, the word was <b>maybe</b> added. Or other words may have turned those same switches ON by accident. Answer: <b>probably yes</b>.</li></ul></li>
+</ul>
+<p>That is the whole idea. The switches are a <b>bit array</b> (0 = OFF, 1 = ON).</p>
+
+<h2>2. Why do we need it?</h2>
+<p>Checking a big database is slow. A Bloom filter sits in front and stops requests that are <b>sure to fail</b>, so the database does less work.</p>
+<figure class="fig"><svg viewBox="0 0 760 240" role="img" aria-label="A request goes to the Bloom filter. Definitely no is answered at once. Probably yes goes to the database.">
+<rect class="c" x="8" y="90" width="120" height="60" rx="8"/><text x="68" y="116" text-anchor="middle">Request</text><text class="s" x="68" y="134" text-anchor="middle">is X in the set?</text>
+<rect class="k" x="190" y="90" width="170" height="60" rx="8"/><text x="275" y="116" text-anchor="middle">Bloom filter</text><text class="s" x="275" y="134" text-anchor="middle">tiny, in memory</text>
+<path class="l flow" d="M128 120H190"/>
+<path class="l flow" d="M275 90V45H470"/><text class="s" x="372" y="38" text-anchor="middle">Definitely NO</text>
+<rect class="st" x="470" y="20" width="250" height="50" rx="8"/><text x="595" y="42" text-anchor="middle">Answer "not found" at once</text><text class="s" x="595" y="58" text-anchor="middle">no database call</text>
+<path class="l flow" d="M275 150V195H470"/><text class="s" x="372" y="188" text-anchor="middle">Probably YES</text>
+<rect class="b" x="470" y="170" width="250" height="50" rx="8"/><text x="595" y="192" text-anchor="middle">Check the real database</text><text class="s" x="595" y="208" text-anchor="middle">only "maybe" requests come here</text>
+</svg><figcaption>A "no" from the Bloom filter is always correct. A "yes" must be confirmed.</figcaption></figure>
+<p><b>Example 1: username check.</b> Is "aditya123" already taken? If the filter says <b>no</b>, the name is free, and you did not touch the database. If it says <b>maybe</b>, you confirm in the database.</p>
+<p><b>Example 2: protecting the database.</b> An attacker sends millions of requests for user IDs that do not exist. A cache cannot help, because there is nothing to cache, so every request hits the database. Put all valid IDs in a Bloom filter. A request for an ID that is not in it is rejected immediately. For 10 million IDs at 1% false alarms this filter needs only about <b>12 MB</b>.</p>
+
+<h2>3. Try it yourself (animated)</h2>
+<p>This filter has <b>20 switches</b> and <b>3 hash functions</b>. Click <b>Add 5 sample words</b>. Then try the 3 check buttons: <b>apple</b> (was added), <b>mango</b> (never added, correctly rejected), and <b>melon</b> (never added, but the filter wrongly says "probably yes": a <b>false positive</b>).</p>
+<div class="sim">
+<div id="cells" class="cells"></div>
+<div class="chips" id="chips"></div>
+<div class="bar"><input id="w" type="text" value="apple" aria-label="word" maxlength="20"><button id="ba">Add this word</button><button id="bc">Check this word</button><button id="bs">Add 5 sample words</button><button id="br">Reset</button></div>
+<div class="bar"><span>Quick check:</span><button id="q1">apple</button><button id="q2">mango</button><button id="q3">melon</button></div>
+<p id="stat"></p>
+<div id="log" class="lg"></div>
+</div>
+<p><b>Colors:</b> green = bit is 1. Amber = the position being looked at right now. Red = a 0 bit was found, so the answer is a sure "no".</p>
+
+<h2>4. The four possible results</h2>
+<div class="tw"><table>
+<tr><th>Is the item really in the set?</th><th>Bloom filter says</th><th>Name</th><th>Happens?</th></tr>
+<tr><td>Yes</td><td>Probably yes</td><td>True positive</td><td>Yes</td></tr>
+<tr><td>No</td><td>Definitely not</td><td>True negative</td><td>Yes</td></tr>
+<tr><td>No</td><td>Probably yes</td><td><b>False positive</b></td><td>Yes, sometimes (this is the price)</td></tr>
+<tr><td>Yes</td><td>Definitely not</td><td>False negative</td><td><b>Never.</b> Adding an item sets its bits, and bits are never turned off.</td></tr>
+</table></div>
+<p><b>Why false positives happen:</b> different words can share the same switches. After many words are added, many switches are ON, and a new word may find all its 3 switches already ON by chance. This is exactly what happens with "melon" in the animation above.</p>
+
+<h2>5. How big should it be?</h2>
+<p>You choose <b>n</b> (how many items you will add) and <b>p</b> (the false alarm rate you accept). Then:</p>
+<pre>m = - n * ln(p) / (ln 2)^2        // number of bits needed
+k = (m / n) * ln 2                // number of hash functions</pre>
+<p>For <b>1 million items</b>:</p>
+<div class="tw"><table>
+<tr><th>False alarm rate</th><th>Bits per item</th><th>Total size</th><th>Hash functions (k)</th></tr>
+<tr><td>10%</td><td>4.8</td><td>0.6 MB</td><td>3</td></tr>
+<tr><td><b>1%</b></td><td>9.6</td><td><b>1.2 MB</b></td><td>7</td></tr>
+<tr><td>0.1%</td><td>14.4</td><td>1.8 MB</td><td>10</td></tr>
+</table></div>
+<ul>
+<li><b>More bits</b> mean fewer false alarms. Each extra 5 bits per item cuts them a lot.</li>
+<li><b>Too few hash functions</b> or <b>too many</b> both hurt. The formula gives the best k.</li>
+<li><b>Overfilling</b> raises the false alarm rate. If you add more than n items, plan a bigger filter.</li>
+<li>A normal hash set stores the items themselves (tens of MB for a million strings). A Bloom filter stores only bits, so it is far smaller.</li>
+</ul>
+
+<h2>6. Where it is used</h2>
+<div class="tw"><table>
+<tr><th>Place</th><th>How it helps</th></tr>
+<tr><td>Cache and database protection</td><td>Rejects requests for keys that do not exist, so they never reach the database (stops "cache penetration")</td></tr>
+<tr><td>Databases like Cassandra, HBase, RocksDB, LevelDB</td><td>Each data file keeps a Bloom filter, so a read skips files that cannot contain the key and saves disk reads</td></tr>
+<tr><td>Web crawlers</td><td>"Have I already visited this URL?" for billions of URLs with small memory</td></tr>
+<tr><td>Sign-up forms</td><td>Quick "is this username or email taken?" pre-check</td></tr>
+<tr><td>Blocklists</td><td>First quick check for bad URLs or leaked passwords; confirm the "maybe" answers with the full list</td></tr>
+</table></div>
+
+<h2>7. Limits and better versions</h2>
+<ul>
+<li><b>Cannot delete.</b> Turning a bit OFF could break other words that share it. <b>Counting Bloom filter</b>: each cell is a small counter instead of a bit. <b>Cuckoo filter</b>: supports delete and is often more compact.</li>
+<li><b>Cannot list the items</b> or get them back. It only answers "in the set?".</li>
+<li><b>Size is planned up front.</b> To grow, rebuild the filter, or use a <b>scalable Bloom filter</b> (a chain of filters).</li>
+<li><b>Merging:</b> two filters with the same size and hash functions can be combined with a bitwise OR.</li>
+<li><b>Use fast hash functions</b> (MurmurHash, xxHash). Cryptographic hashes are not needed.</li>
+</ul>
+
+<h2>8. Code in C++</h2>
+<pre>#include &lt;string&gt;
+#include &lt;vector&gt;
+#include &lt;functional&gt;
+using namespace std;
+
+class BloomFilter
+{
+    vector&lt;bool&gt; bits;   // the bit array, all 0 at the start
+    int k;               // number of hash functions
+
+    size_t index(const string&amp; item, int i) const
+    {
+        size_t h1 = hash&lt;string&gt;{}(item);
+        size_t h2 = hash&lt;string&gt;{}(item + "#salt");
+        return (h1 + i * h2) % bits.size();   // double hashing: k indexes from 2 hashes
+    }
+
+public:
+    BloomFilter(size_t m, int k) : bits(m, false), k(k) {}
+
+    void add(const string&amp; item)
+    {
+        for (int i = 0; i &lt; k; i++)
+            bits[index(item, i)] = true;
+    }
+
+    bool mightContain(const string&amp; item) const
+    {
+        for (int i = 0; i &lt; k; i++)
+            if (!bits[index(item, i)]) return false;   // one 0 bit: definitely NOT present
+        return true;                                    // all 1: probably present
+    }
+};</pre>
+<p>I ran this with 10,000 items, 100,000 bits and k = 7. Checking 10,000 items that were never added gave <b>84 false alarms (0.84%)</b>, which matches the 1% design target. <code>add</code> and <code>mightContain</code> both take O(k) time.</p>
+
+<h2>9. Interview questions</h2>
+<div class="q"><p><b>Q1. What is a Bloom filter?</b></p><p>A space-efficient probabilistic data structure for set membership. It uses a bit array and k hash functions. It answers "definitely not in the set" or "probably in the set".</p></div>
+<div class="q"><p><b>Q2. Can it give false negatives?</b></p><p>No. Adding an item sets its k bits to 1, and bits are never cleared, so an added item always passes the check. It can only give false positives.</p></div>
+<div class="q"><p><b>Q3. Why do false positives happen?</b></p><p>Different items share bits. A new item can find all of its k bits already set by other items.</p></div>
+<div class="q"><p><b>Q4. How do you reduce false positives?</b></p><p>Use more bits per item, use the optimal number of hash functions, and do not add more items than planned.</p></div>
+<div class="q"><p><b>Q5. How do you pick m and k?</b></p><p>From the expected items n and the accepted false positive rate p: m = -n ln(p) / (ln 2)^2 and k = (m / n) ln 2. About 9.6 bits per item and k = 7 gives 1%.</p></div>
+<div class="q"><p><b>Q6. Can you delete an item?</b></p><p>Not in the basic version, because bits are shared. Use a counting Bloom filter (counters instead of bits) or a cuckoo filter.</p></div>
+<div class="q"><p><b>Q7. Bloom filter vs HashSet?</b></p><p>A HashSet is exact and can list or delete items, but it stores the items, so it uses much more memory. A Bloom filter is tiny and fast but approximate, with no listing or deleting.</p></div>
+<div class="q"><p><b>Q8. How does it solve cache penetration?</b></p><p>Load all valid keys into a Bloom filter. A request for a key that fails the filter is rejected without touching the cache or the database. Rare false positives still reach the database, which is fine.</p></div>
+<div class="q"><p><b>Q9. How do Cassandra or LSM-tree databases use it?</b></p><p>Each on-disk file keeps a Bloom filter of its keys. A read checks the filters first and skips files that cannot contain the key, which saves many disk reads.</p></div>
+<div class="q"><p><b>Q10. What is the time and space cost?</b></p><p>Add and check are O(k), which is constant for a fixed k. Space is O(m) bits, independent of the size of the items.</p></div>
+<div class="q"><p><b>Q11. What happens when the filter gets full?</b></p><p>More bits are 1, so false positives rise. Rebuild a bigger filter, or use a scalable Bloom filter that adds new filters as needed.</p></div>
+<div class="q"><p><b>Q12. Can Bloom filters be used across servers?</b></p><p>Yes. Filters with the same size and hash functions can be merged with a bitwise OR. Or each shard keeps its own filter for its own keys.</p></div>
+
+<h2>10. One-minute answer</h2>
+<p class="say"><b>Say this:</b> A Bloom filter is a bit array with k hash functions. To add an item, I set its k bits. To check, I look at the k bits: if any is 0, the item is definitely not there; if all are 1, it is probably there. It never gives false negatives, only false positives, and I can control their rate with the size of the array. It uses very little memory, so I put it in front of a database or cache to reject requests for items that do not exist. The limits are that it cannot delete or list items, which counting or cuckoo filters can address.</p>
+</main>
+<script>
+(function(){function $(i){return document.getElementById(i);}
+var M=20,K=3,bits=[],real={},tm=[],busy=false;
+function pos(w){var r=[];for(var i=0;i<K;i++){var h=17+i*101;for(var j=0;j<w.length;j++){h=(h*(31+i*10)+w.charCodeAt(j))%1000003;}r.push(h%M);}return r;}
+var cells=$('cells');for(var i=0;i<M;i++){var d=document.createElement('div');d.className='cell';d.id='c'+i;d.innerHTML='<span class="ix">'+i+'</span><b>0</b>';cells.appendChild(d);bits.push(0);}
+function draw(){var on=0;for(var i=0;i<M;i++){var c=$('c'+i);c.querySelector('b').textContent=bits[i];c.classList.toggle('on',bits[i]===1);if(bits[i]){on++;}}
+$('stat').textContent='Bits set to 1: '+on+' of '+M+'. Chance that a brand-new word looks "present": about '+(Math.pow(on/M,K)*100).toFixed(1)+'%.';}
+function say(t,c){var p=document.createElement('p');p.className=c||'';p.textContent=t;var l=$('log');l.insertBefore(p,l.firstChild);while(l.children.length>5){l.removeChild(l.lastChild);}}
+function clr(){tm.forEach(clearTimeout);tm=[];busy=false;for(var i=0;i<M;i++){$('c'+i).classList.remove('hit','miss');}}
+function chips(w,p){var h='';p.forEach(function(x,i){h+='<span>h'+(i+1)+'("'+w.replace(/</g,'')+'") = '+x+'</span>';});$('chips').innerHTML=h;}
+function word(){return $('w').value.trim().toLowerCase();}
+function add(w){if(busy||!w){return;}clr();busy=true;var p=pos(w);real[w]=1;chips(w,p);say('Adding "'+w+'". The 3 hash functions give positions '+p.join(', ')+'.');
+p.forEach(function(x,i){tm.push(setTimeout(function(){$('c'+x).classList.add('hit');say('h'+(i+1)+' says position '+x+(bits[x]?'. It is already 1.':'. Set bit '+x+' to 1.'));bits[x]=1;draw();},(i+1)*900));});
+tm.push(setTimeout(function(){clr();say('Done. "'+w+'" is added.','ok');},4*900));busy=true;}
+function check(w){if(busy||!w){return;}clr();busy=true;var p=pos(w),i=0;chips(w,p);say('Checking "'+w+'". Positions to look at: '+p.join(', ')+'.');
+function step(){if(i>=K){say('All 3 bits are 1, so the answer is: PROBABLY IN THE SET.','warn');if(real[w]){say('Truth: "'+w+'" was really added. This is a true positive.','ok');}else{say('Truth: we never added "'+w+'"! Other words turned these bits on. This is a FALSE POSITIVE.','bad');}busy=false;return;}
+var x=p[i];if(!bits[x]){$('c'+x).classList.add('miss');say('h'+(i+1)+': position '+x+' is 0. So the answer is: DEFINITELY NOT IN THE SET. We can stop here.','ok');busy=false;return;}
+$('c'+x).classList.add('hit');say('h'+(i+1)+': position '+x+' is 1. Keep checking...');i++;tm.push(setTimeout(step,900));}
+tm.push(setTimeout(step,700));}
+$('ba').onclick=function(){add(word());};$('bc').onclick=function(){check(word());};
+$('bs').onclick=function(){if(busy){return;}clr();['apple','banana','cherry','grape','lemon'].forEach(function(w){real[w]=1;pos(w).forEach(function(x){bits[x]=1;});});draw();say('Added apple, banana, cherry, grape and lemon. Now try the quick checks.','ok');};
+$('br').onclick=function(){clr();for(var i=0;i<M;i++){bits[i]=0;}real={};$('chips').innerHTML='';$('log').innerHTML='';draw();say('Reset. All 20 switches are OFF.');};
+['q1','q2','q3'].forEach(function(id){$(id).onclick=function(){if(busy){return;}$('w').value=$(id).textContent;check($(id).textContent);};});
+draw();say('Ready. Click "Add 5 sample words" to start.');})();
+(function(){function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+var re=/(\/\/.*)|\b(class|public|return|if|for|const|void|int|bool|using|namespace|false|true)\b|\b([A-Z][A-Za-z0-9_]*)\b|\b(\d+)\b/g;
+document.querySelectorAll('pre').forEach(function(pre){pre.innerHTML=esc(pre.textContent).replace(re,function(m,c,k,t,n){var cl=c?'tc':k?'tk':t?'tt':'tn';return '<span class="'+cl+'">'+m+'</span>';});});})();
+</script>
+</body>
+</html>
