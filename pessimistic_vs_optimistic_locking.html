@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pessimistic vs. Optimistic Locking — Senior Backend &amp; Oracle Guide</title>
+  <style>
+    /* =========================================
+       DESIGN TOKENS & THEME VARIABLES
+       ========================================= */
+    :root {
+      --bg: #f8fafc;
+      --bg-elevated: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-code: #0f172a;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-faint: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      /* Pessimistic: Amber / Red */
+      --pess: #d97706;
+      --pess-strong: #dc2626;
+      --pess-soft: #fffbeb;
+      --pess-border: #fde68a;
+      --pess-text: #b45309;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #b91c1c;
+
+      /* Optimistic: Emerald / Blue */
+      --opt: #059669;
+      --opt-soft: #ecfdf5;
+      --opt-border: #a7f3d0;
+      --opt-text: #047857;
+      --blue: #2563eb;
+      --blue-soft: #eff6ff;
+      --blue-border: #bfdbfe;
+      --blue-text: #1d4ed8;
+
+      /* Isolation Levels: Indigo / Purple */
+      --iso: #4f46e5;
+      --iso-soft: #eef2ff;
+      --iso-border: #c7d2fe;
+      --iso-text: #4338ca;
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --purple-border: #ddd6fe;
+      --purple-text: #6d28d9;
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.08);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    html.dark {
+      --bg: #020617;
+      --bg-elevated: #0f172a;
+      --bg-subtle: #1e293b;
+      --bg-code: #020617;
+      --text: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-faint: #94a3b8;
+      --border: #1e293b;
+      --border-strong: #334155;
+
+      --pess: #f59e0b;
+      --pess-strong: #ef4444;
+      --pess-soft: rgba(245, 158, 11, 0.14);
+      --pess-border: rgba(245, 158, 11, 0.35);
+      --pess-text: #fcd34d;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --danger-border: rgba(239, 68, 68, 0.35);
+      --danger-text: #fca5a5;
+
+      --opt: #10b981;
+      --opt-soft: rgba(16, 185, 129, 0.14);
+      --opt-border: rgba(16, 185, 129, 0.35);
+      --opt-text: #6ee7b7;
+      --blue: #3b82f6;
+      --blue-soft: rgba(59, 130, 246, 0.14);
+      --blue-border: rgba(59, 130, 246, 0.35);
+      --blue-text: #93c5fd;
+
+      --iso: #818cf8;
+      --iso-soft: rgba(129, 140, 248, 0.14);
+      --iso-border: rgba(129, 140, 248, 0.35);
+      --iso-text: #a5b4fc;
+      --purple: #a78bfa;
+      --purple-soft: rgba(139, 92, 246, 0.15);
+      --purple-border: rgba(139, 92, 246, 0.35);
+      --purple-text: #c4b5fd;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    /* =========================================
+       BASE & RESET
+       ========================================= */
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    code, pre { font-family: var(--font-mono); }
+    code {
+      background: var(--bg-subtle);
+      color: var(--iso-text);
+      padding: 0.14em 0.38em;
+      border-radius: 5px;
+      font-size: 0.85em;
+      font-weight: 500;
+    }
+
+    /* =========================================
+       HEADER & LAYOUT
+       ========================================= */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 0 1.25rem;
+      background: color-mix(in srgb, var(--bg-elevated) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #d97706, #059669);
+      color: #ffffff;
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--font-mono); font-weight: 800; font-size: 0.72rem;
+      flex-shrink: 0; box-shadow: var(--shadow-sm);
+    }
+    .brand-title { font-size: 0.92rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { font-size: 0.74rem; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .quick-chips { display: flex; align-items: center; gap: 0.4rem; overflow-x: auto; }
+    .chip-link {
+      text-decoration: none; font-size: 0.74rem; font-weight: 600;
+      color: var(--text-muted); background: var(--bg-subtle);
+      border: 1px solid var(--border); padding: 0.3rem 0.65rem;
+      border-radius: 999px; white-space: nowrap; transition: all 0.15s ease;
+    }
+    .chip-link:hover { border-color: var(--iso); color: var(--iso-text); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
+      padding: 0.45rem 0.85rem; border-radius: var(--radius-sm);
+      font-size: 0.8rem; font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated); color: var(--text);
+      cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg-subtle); }
+    .btn-primary { background: var(--iso); border-color: var(--iso); color: #ffffff; }
+    .btn-primary:hover { filter: brightness(1.08); background: var(--iso); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .layout {
+      max-width: 1280px; margin: 0 auto;
+      padding: 2rem 1.25rem 4.5rem;
+      display: flex; gap: 2.5rem; align-items: flex-start;
+    }
+
+    /* Sidebar TOC */
+    .sidebar {
+      width: 248px; flex-shrink: 0;
+      position: sticky; top: 86px;
+      max-height: calc(100vh - 108px); overflow-y: auto;
+    }
+    .toc-heading {
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--text-faint);
+      margin: 0 0 0.65rem 0.75rem;
+    }
+    .toc-nav { display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+    .toc-link {
+      display: block; padding: 0.38rem 0.75rem; margin-left: -1px;
+      border-left: 2px solid transparent; font-size: 0.83rem;
+      color: var(--text-faint); text-decoration: none; transition: all 0.15s ease;
+    }
+    .toc-link:hover { color: var(--text); }
+    .toc-link.active { color: var(--iso); border-left-color: var(--iso); font-weight: 600; }
+
+    .legend-box {
+      margin-top: 1.5rem; padding: 0.9rem;
+      background: var(--bg-elevated); border: 1px solid var(--border);
+      border-radius: var(--radius-md); font-size: 0.75rem;
+    }
+    .legend-row { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.45rem; color: var(--text-muted); }
+    .dot { width: 9px; height: 9px; border-radius: 999px; flex-shrink: 0; }
+
+    /* Main Content */
+    .main { flex: 1; min-width: 0; max-width: 900px; }
+    section { scroll-margin-top: 84px; margin-bottom: 3.75rem; }
+    .section-header { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 1rem; }
+    .step-num {
+      width: 28px; height: 28px; border-radius: 8px;
+      background: var(--iso-soft); color: var(--iso-text);
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 0.8rem; font-weight: 800; flex-shrink: 0;
+    }
+    h2 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
+    h3 { font-size: 1.05rem; font-weight: 700; margin: 0 0 0.4rem; }
+    h4 { font-size: 0.92rem; font-weight: 700; margin: 0 0 0.3rem; }
+    p { margin: 0 0 0.8rem; color: var(--text-muted); }
+
+    /* Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.22rem 0.6rem; border-radius: 999px;
+      font-size: 0.71rem; font-weight: 700; white-space: nowrap;
+    }
+    .badge-pess { background: var(--pess-soft); color: var(--pess-text); border: 1px solid var(--pess-border); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger-text); border: 1px solid var(--danger-border); }
+    .badge-opt { background: var(--opt-soft); color: var(--opt-text); border: 1px solid var(--opt-border); }
+    .badge-blue { background: var(--blue-soft); color: var(--blue-text); border: 1px solid var(--blue-border); }
+    .badge-iso { background: var(--iso-soft); color: var(--iso-text); border: 1px solid var(--iso-border); }
+    .badge-purple { background: var(--purple-soft); color: var(--purple-text); border: 1px solid var(--purple-border); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.85rem; }
+
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.2rem 1.3rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Hero */
+    .hero { padding-bottom: 2rem; border-bottom: 1px solid var(--border); margin-bottom: 3rem; }
+    .hero h1 {
+      font-size: clamp(1.85rem, 4vw, 2.75rem);
+      font-weight: 800; letter-spacing: -0.03em; line-height: 1.15;
+      margin: 0.5rem 0 0.85rem;
+    }
+    .hero-lead { font-size: 1.05rem; color: var(--text-muted); max-width: 740px; margin-bottom: 1.25rem; }
+
+    .arch-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    /* Code Block with Copy */
+    .code-wrap { margin: 0.75rem 0; border-radius: var(--radius-md); overflow: hidden; border: 1px solid var(--border-strong); }
+    .code-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0.45rem 0.85rem; background: #1e293b;
+      font-family: var(--font-mono); font-size: 0.72rem; color: #cbd5e1;
+    }
+    .code-wrap pre {
+      margin: 0; background: var(--bg-code); color: #e2e8f0;
+      padding: 0.9rem 1.05rem; font-size: 0.82rem; line-height: 1.55; overflow-x: auto;
+    }
+    .copy-mini {
+      background: #334155; color: #f1f5f9; border: none;
+      padding: 0.22rem 0.6rem; border-radius: 5px;
+      font-size: 0.7rem; font-weight: 600; cursor: pointer;
+    }
+    .copy-mini:hover { background: #475569; }
+    .kw { color: #f472b6; font-weight: 600; }
+    .num { color: #fcd34d; }
+    .cmt { color: #64748b; font-style: italic; }
+
+    /* =========================================
+       INTERACTIVE SIMULATOR
+       ========================================= */
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+    .tab-btn {
+      padding: 0.55rem 1rem; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated); color: var(--text-muted);
+      font-size: 0.82rem; font-weight: 700; cursor: pointer; transition: all 0.15s ease;
+    }
+    .tab-btn:hover { background: var(--bg-subtle); color: var(--text); }
+    .tab-btn.active[data-mode="none"] { background: var(--pess-strong); border-color: var(--pess-strong); color: #fff; }
+    .tab-btn.active[data-mode="pess"] { background: var(--pess); border-color: var(--pess); color: #fff; }
+    .tab-btn.active[data-mode="opt"] { background: var(--opt); border-color: var(--opt); color: #fff; }
+
+    .sim-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+    .sim-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 0.75rem; padding: 0.85rem 1.25rem;
+      background: var(--bg-subtle); border-bottom: 1px solid var(--border);
+    }
+    .sim-body { padding: 1.25rem; }
+
+    /* Live DB State Table */
+    .db-table-wrap {
+      overflow-x: auto; border: 1px solid var(--border);
+      border-radius: var(--radius-md); margin-bottom: 1rem;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    thead th {
+      text-align: left; padding: 0.65rem 0.9rem;
+      background: var(--bg-subtle); border-bottom: 1px solid var(--border);
+      font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--text-faint); white-space: nowrap;
+    }
+    tbody td { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border); }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .timeline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
+    .tx-col { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg); overflow: hidden; }
+    .tx-head {
+      padding: 0.5rem 0.85rem; font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700;
+      border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;
+    }
+    .tx-t1 .tx-head { background: var(--blue-soft); color: var(--blue-text); }
+    .tx-t2 .tx-head { background: var(--purple-soft); color: var(--purple-text); }
+    .tx-steps { padding: 0.7rem; display: flex; flex-direction: column; gap: 0.5rem; min-height: 150px; }
+    .tx-event {
+      padding: 0.55rem 0.75rem; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--bg-elevated);
+      font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.45;
+      opacity: 0.25; transform: translateY(4px); transition: all 0.25s ease;
+      white-space: pre-wrap;
+    }
+    .tx-event.visible { opacity: 1; transform: translateY(0); }
+    .tx-event.current { border-color: var(--iso); box-shadow: 0 0 0 2px color-mix(in srgb, var(--iso) 20%, transparent); }
+    .tx-event.bad { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger-text); }
+    .tx-event.warn { background: var(--pess-soft); border-color: var(--pess-border); color: var(--pess-text); }
+    .tx-event.ok { background: var(--opt-soft); border-color: var(--opt-border); color: var(--opt-text); }
+
+    .sim-alert {
+      padding: 0.85rem 1rem; border-radius: var(--radius-md);
+      font-size: 0.86rem; border: 1px solid var(--border);
+      background: var(--bg-subtle); color: var(--text);
+    }
+    .sim-alert.danger { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger-text); }
+    .sim-alert.warn { background: var(--pess-soft); border-color: var(--pess-border); color: var(--pess-text); }
+    .sim-alert.ok { background: var(--opt-soft); border-color: var(--opt-border); color: var(--opt-text); }
+
+    /* Visual Pipeline Flow */
+    .pipeline {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;
+      margin: 0.75rem 0;
+    }
+    .pipe-step {
+      padding: 0.4rem 0.7rem; border-radius: var(--radius-sm);
+      font-family: var(--font-mono); font-size: 0.75rem; font-weight: 700;
+      border: 1px solid var(--border); background: var(--bg-subtle);
+    }
+    .pipe-step.pess { background: var(--pess-soft); border-color: var(--pess-border); color: var(--pess-text); }
+    .pipe-step.opt { background: var(--opt-soft); border-color: var(--opt-border); color: var(--opt-text); }
+    .pipe-arrow { color: var(--text-faint); font-family: var(--font-mono); }
+
+    /* Filter Pills for Decision Matrix */
+    .filter-row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-bottom: 0.85rem; }
+    .filter-btn {
+      padding: 0.38rem 0.85rem; border-radius: 999px;
+      font-size: 0.76rem; font-weight: 700;
+      border: 1px solid var(--border-strong); background: var(--bg-elevated);
+      color: var(--text-muted); cursor: pointer; transition: all 0.15s ease;
+    }
+    .filter-btn.active { background: var(--iso); border-color: var(--iso); color: #fff; }
+
+    /* Interview Takeaway Box */
+    .takeaway-box {
+      background: linear-gradient(135deg, var(--iso-soft), var(--opt-soft));
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--iso);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .takeaway-quote {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.2rem;
+      font-size: 0.96rem;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.6;
+      margin: 0.85rem 0;
+    }
+
+    /* Responsive */
+    @media (max-width: 1080px) { .quick-chips { display: none; } }
+    @media (max-width: 920px) {
+      .sidebar { display: none; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 660px) {
+      .grid-2, .grid-3, .grid-4, .timeline-grid { grid-template-columns: 1fr; }
+      .layout { padding: 1.25rem 0.9rem 3.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">LCK</div>
+      <div style="min-width:0;">
+        <div class="brand-title">Pessimistic vs. Optimistic Locking</div>
+        <div class="brand-sub">Senior Backend • Oracle SQL • Fintech Interviews</div>
+      </div>
+    </div>
+
+    <nav class="quick-chips" aria-label="Quick Jump">
+      <a href="#hero" class="chip-link">Layers</a>
+      <a href="#google-doc" class="chip-link">Google Doc</a>
+      <a href="#simulator" class="chip-link">Simulator</a>
+      <a href="#analogies" class="chip-link">Analogies</a>
+      <a href="#speed" class="chip-link">Which is Faster?</a>
+      <a href="#isolation" class="chip-link">vs Isolation</a>
+      <a href="#matrix" class="chip-link">Decision Matrix</a>
+      <a href="#takeaway" class="chip-link">Takeaway</a>
+    </nav>
+
+    <button id="themeToggle" type="button" class="btn" aria-label="Toggle Dark or Light Theme">
+      <span id="themeIcon">🌙</span>
+      <span id="themeLabel">Dark</span>
+    </button>
+  </header>
+
+  <div class="layout">
+    <!-- Sticky Sidebar TOC -->
+    <aside class="sidebar">
+      <div class="toc-heading">Contents</div>
+      <nav class="toc-nav" id="tocNav">
+        <a href="#hero" class="toc-link active">1. Two-Layer Architecture</a>
+        <a href="#google-doc" class="toc-link">2. Google Doc Analogy</a>
+        <a href="#simulator" class="toc-link">3. Interactive Simulator</a>
+        <a href="#analogies" class="toc-link">4. Real-World Analogies</a>
+        <a href="#speed" class="toc-link">5. Which is Faster?</a>
+        <a href="#isolation" class="toc-link">6. vs. Isolation Levels</a>
+        <a href="#matrix" class="toc-link">7. Systems &amp; Decision Matrix</a>
+        <a href="#takeaway" class="toc-link">8. Interview Takeaway</a>
+      </nav>
+
+      <div class="legend-box">
+        <div style="font-weight:700; color:var(--text);">Color Guide</div>
+        <div class="legend-row"><span class="dot" style="background:var(--pess);"></span> Pessimistic Locking (Lock first)</div>
+        <div class="legend-row"><span class="dot" style="background:var(--opt);"></span> Optimistic Locking (Version check)</div>
+        <div class="legend-row"><span class="dot" style="background:var(--iso);"></span> Database Isolation Levels</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+
+      <!-- =========================================
+           1. HERO & TWO-LAYER ARCHITECTURE
+           ========================================= -->
+      <section id="hero" class="hero">
+        <span class="badge badge-iso">Concurrency Control • Oracle / Fintech</span>
+        <h1>Pessimistic vs. Optimistic Locking</h1>
+        <p class="hero-lead">
+          Many backend engineers confuse <strong>Isolation Levels</strong> with <strong>Locking Strategies</strong>. They solve related problems, but they live on <strong>two different layers</strong>:
+          <em>isolation is provided by the database</em>, while <em>optimistic/pessimistic locking is a strategy your application (or ORM) chooses</em>.
+        </p>
+
+        <!-- Two-Layer Architecture SVG Diagram -->
+        <div class="arch-card">
+          <div style="font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--text-faint); margin-bottom:0.75rem;">
+            Two-Layer Concurrency Architecture
+          </div>
+          <svg viewBox="0 0 760 220" style="width:100%; height:auto; display:block;">
+            <!-- Application Layer -->
+            <rect x="20" y="10" width="720" height="86" rx="14" fill="var(--opt-soft)" stroke="var(--opt)" stroke-width="2" />
+            <text x="44" y="34" fill="var(--opt-text)" font-size="12" font-weight="800" font-family="var(--font-sans)">APPLICATION LAYER (Chosen by your App / ORM)</text>
+            <!-- Pills inside App Layer -->
+            <rect x="44" y="48" width="230" height="34" rx="8" fill="var(--bg-elevated)" stroke="var(--opt)" stroke-width="1.5" />
+            <text x="159" y="69" text-anchor="middle" fill="var(--opt-text)" font-size="12" font-weight="700" font-family="var(--font-mono)">Optimistic Locking (version)</text>
+
+            <rect x="290" y="48" width="250" height="34" rx="8" fill="var(--bg-elevated)" stroke="var(--pess)" stroke-width="1.5" />
+            <text x="415" y="69" text-anchor="middle" fill="var(--pess-text)" font-size="12" font-weight="700" font-family="var(--font-mono)">Pessimistic Locking (FOR UPDATE)</text>
+
+            <text x="640" y="69" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600" font-family="var(--font-sans)">Who modifies &amp; when?</text>
+
+            <!-- Arrow Down -->
+            <line x1="380" y1="96" x2="380" y2="124" stroke="var(--text-faint)" stroke-width="2.5" />
+            <polygon points="373,118 387,118 380,128" fill="var(--text-faint)" />
+
+            <!-- Database Layer -->
+            <rect x="20" y="130" width="720" height="82" rx="14" fill="var(--iso-soft)" stroke="var(--iso)" stroke-width="2" />
+            <text x="44" y="154" fill="var(--iso-text)" font-size="12" font-weight="800" font-family="var(--font-sans)">DATABASE LAYER (Provided by Oracle / Postgres / MySQL)</text>
+            <!-- Pills inside DB Layer -->
+            <rect x="44" y="166" width="175" height="32" rx="8" fill="var(--bg-elevated)" stroke="var(--iso)" stroke-width="1.5" />
+            <text x="131" y="186" text-anchor="middle" fill="var(--iso-text)" font-size="12" font-weight="700" font-family="var(--font-mono)">READ COMMITTED</text>
+
+            <rect x="234" y="166" width="175" height="32" rx="8" fill="var(--bg-elevated)" stroke="var(--purple)" stroke-width="1.5" />
+            <text x="321" y="186" text-anchor="middle" fill="var(--purple-text)" font-size="12" font-weight="700" font-family="var(--font-mono)">REPEATABLE READ</text>
+
+            <rect x="424" y="166" width="145" height="32" rx="8" fill="var(--bg-elevated)" stroke="var(--purple)" stroke-width="1.5" />
+            <text x="496" y="186" text-anchor="middle" fill="var(--purple-text)" font-size="12" font-weight="700" font-family="var(--font-mono)">SERIALIZABLE</text>
+
+            <text x="652" y="186" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600" font-family="var(--font-sans)">What can a txn see?</text>
+          </svg>
+        </div>
+      </section>
+
+      <!-- =========================================
+           2. GOOGLE DOC ANALOGY
+           ========================================= -->
+      <section id="google-doc">
+        <div class="section-header">
+          <span class="step-num">2</span>
+          <h2>The Google Doc Analogy</h2>
+        </div>
+        <p>Imagine two people editing the same Google Doc. There are two ways to prevent conflicts:</p>
+
+        <div class="grid-2">
+          <div class="card" style="border-top:4px solid var(--pess);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+              <h3 style="margin:0; color:var(--pess-text);">Method 1: Pessimistic Locking</h3>
+              <span class="badge badge-pess">Lock First</span>
+            </div>
+            <p style="font-size:0.88rem;">You open the document. System says:</p>
+            <div style="padding:0.65rem 0.9rem; border-radius:8px; background:var(--pess-soft); border:1px solid var(--pess-border); font-weight:600; font-size:0.85rem; color:var(--pess-text); margin-bottom:0.75rem;">
+              “Aditya is editing this document.”
+            </div>
+            <p style="font-size:0.86rem; margin:0;">
+              Nobody else can edit until you're done. Everyone else <strong>waits</strong>. It assumes: <em>“Someone else will probably modify the same data.”</em>
+            </p>
+          </div>
+
+          <div class="card" style="border-top:4px solid var(--opt);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+              <h3 style="margin:0; color:var(--opt-text);">Method 2: Optimistic Locking</h3>
+              <span class="badge badge-opt">Check on Save</span>
+            </div>
+            <p style="font-size:0.88rem;">Everyone edits simultaneously with no lock. On save, it checks: <em>“Has someone else modified this document?”</em></p>
+            <div style="padding:0.65rem 0.9rem; border-radius:8px; background:var(--opt-soft); border:1px solid var(--opt-border); font-weight:600; font-size:0.85rem; color:var(--opt-text); margin-bottom:0.75rem;">
+              Conflict detected. Please reload.
+            </div>
+            <p style="font-size:0.86rem; margin:0;">
+              No waiting upfront. It assumes: <em>“Conflicts are rare.”</em>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================
+           3. INTERACTIVE DATABASE SIMULATOR
+           ========================================= -->
+      <section id="simulator">
+        <div class="section-header">
+          <span class="step-num">3</span>
+          <h2>Interactive Database Example &amp; Simulator</h2>
+        </div>
+        <p>Account starts with <code>ID = 1</code>, <code>Balance = 10000</code>, <code>Version = 5</code>. Two users (T1 withdraws ₹1,000, T2 withdraws ₹2,000) hit the row simultaneously.</p>
+
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-mode="none">Without Any Lock (Lost Update)</button>
+          <button type="button" class="tab-btn" data-mode="pess">Pessimistic Locking (FOR UPDATE)</button>
+          <button type="button" class="tab-btn" data-mode="opt">Optimistic Locking (Version Column)</button>
+        </div>
+
+        <div class="sim-card">
+          <div class="sim-toolbar">
+            <div style="display:flex; align-items:center; gap:0.6rem;">
+              <strong id="simTitle" style="font-size:0.9rem;">Without Any Lock</strong>
+              <span id="simStepBadge" class="badge badge-danger">Step 1 / 4</span>
+            </div>
+            <div style="display:flex; gap:0.45rem;">
+              <button id="simResetBtn" type="button" class="btn">Reset</button>
+              <button id="simNextBtn" type="button" class="btn btn-primary">Next Step →</button>
+            </div>
+          </div>
+
+          <div class="sim-body">
+            <!-- Live DB Row State -->
+            <div class="db-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Balance</th>
+                    <th>Version</th>
+                    <th>Lock Status</th>
+                    <th>Last Rows Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr style="font-family:var(--font-mono); font-size:0.86rem; font-weight:700;">
+                    <td>1</td>
+                    <td id="dbBalance">10000</td>
+                    <td id="dbVersion">5</td>
+                    <td id="dbLock"><span class="badge badge-opt">Unlocked</span></td>
+                    <td id="dbRowsUpdated">—</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- T1 vs T2 Timeline -->
+            <div class="timeline-grid">
+              <div class="tx-col tx-t1">
+                <div class="tx-head"><span>Transaction 1 (T1)</span><span>Withdraw ₹1,000</span></div>
+                <div class="tx-steps" id="simT1"></div>
+              </div>
+              <div class="tx-col tx-t2">
+                <div class="tx-head"><span>Transaction 2 (T2)</span><span>Withdraw ₹2,000</span></div>
+                <div class="tx-steps" id="simT2"></div>
+              </div>
+            </div>
+
+            <!-- Outcome Alert -->
+            <div id="simAlert" class="sim-alert"></div>
+          </div>
+        </div>
+
+        <!-- Oracle SQL Code Blocks -->
+        <div class="grid-2" style="margin-top:1.15rem;">
+          <div>
+            <div class="code-wrap">
+              <div class="code-head">
+                <span>Oracle SQL — Pessimistic Locking</span>
+                <button type="button" class="copy-mini" data-copy="sqlPess">Copy</button>
+              </div>
+              <pre id="sqlPess"><code><span class="kw">SELECT</span> *
+<span class="kw">FROM</span> account
+<span class="kw">WHERE</span> id = <span class="num">1</span>
+<span class="kw">FOR UPDATE</span>;  <span class="cmt">-- Locks row until COMMIT/ROLLBACK</span></code></pre>
+            </div>
+          </div>
+          <div>
+            <div class="code-wrap">
+              <div class="code-head">
+                <span>Oracle SQL — Optimistic Locking</span>
+                <button type="button" class="copy-mini" data-copy="sqlOpt">Copy</button>
+              </div>
+              <pre id="sqlOpt"><code><span class="kw">UPDATE</span> account
+<span class="kw">SET</span> balance = <span class="num">9000</span>,
+    version = <span class="num">6</span>
+<span class="kw">WHERE</span> id = <span class="num">1</span>
+  <span class="kw">AND</span> version = <span class="num">5</span>;  <span class="cmt">-- 0 rows updated = conflict!</span></code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================
+           4. REAL-WORLD ANALOGIES
+           ========================================= -->
+      <section id="analogies">
+        <div class="section-header">
+          <span class="step-num">4</span>
+          <h2>Real-World Analogies &amp; Why Version Column Matters</h2>
+        </div>
+
+        <div class="grid-3">
+          <div class="card" style="border-top:3px solid var(--pess);">
+            <span class="badge badge-pess" style="margin-bottom:0.5rem;">Pessimistic</span>
+            <h3>ATM / Banking Withdrawal</h3>
+            <p style="font-size:0.84rem; margin:0;">
+              You withdraw <strong>₹5,000</strong>. The system locks your account row. While locked, another ATM cannot update the same account—preventing two simultaneous withdrawals from draining funds.
+            </p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--opt);">
+            <span class="badge badge-opt" style="margin-bottom:0.5rem;">Optimistic</span>
+            <h3>LinkedIn Profile Editing</h3>
+            <p style="font-size:0.84rem; margin:0;">
+              You open your profile (<strong>Version 10</strong>). Your spouse edits it from another laptop → <strong>Version 11</strong>. When you click Save, it checks: <em>“Still editing version 10?”</em> No → prompts you to reload.
+            </p>
+          </div>
+          <div class="card" style="border-top:3px solid var(--iso);">
+            <span class="badge badge-iso" style="margin-bottom:0.5rem;">Core Concept</span>
+            <h3>Why the Version Column?</h3>
+            <p style="font-size:0.84rem; margin:0;">
+              Without <code>version</code>, both users read <code>10000</code> and both write. <strong>Last update wins</strong> and one update silently disappears. The version check guarantees conflicts are caught explicitly.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================
+           5. WHICH IS FASTER? (FLOW COMPARISON)
+           ========================================= -->
+      <section id="speed">
+        <div class="section-header">
+          <span class="step-num">5</span>
+          <h2>Which is Faster? (Flow Comparison)</h2>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="color:var(--pess-text);">Pessimistic Locking</h3>
+            <div class="pipeline">
+              <span class="pipe-step pess">Read</span><span class="pipe-arrow">→</span>
+              <span class="pipe-step pess">Lock</span><span class="pipe-arrow">→</span>
+              <span class="pipe-step pess">Update</span><span class="pipe-arrow">→</span>
+              <span class="pipe-step pess">Commit</span><span class="pipe-arrow">→</span>
+              <span class="pipe-step pess">Unlock</span>
+            </div>
+            <p style="font-size:0.85rem; margin:0;">
+              Others <strong>wait</strong> while the lock is held. Best when <strong>conflicts are common</strong> and retries would be expensive.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3 style="color:var(--opt-text);">Optimistic Locking</h3>
+            <div class="pipeline">
+              <span class="pipe-step opt">Read</span><span class="pipe-arrow">→</span>
+              <span class="pipe-step opt">Update</span><span class="pipe-arrow">→</span>
+              <span class="pipe-step opt">Version Check</span><span class="pipe-arrow">→</span>
+              <span class="pipe-step opt">Conflict? Retry</span>
+            </div>
+            <p style="font-size:0.85rem; margin:0;">
+              <strong>No waiting</strong>, no locks held across user think-time. Best when <strong>conflicts are rare</strong> and reads dominate writes.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- =========================================
+           6. HOW LOCKING RELATES TO ISOLATION LEVELS
+           ========================================= -->
+      <section id="isolation">
+        <div class="section-header">
+          <span class="step-num">6</span>
+          <h2>How Locking Relates to Isolation Levels</h2>
+        </div>
+
+        <div class="card" style="border-left:4px solid var(--danger); margin-bottom:1rem;">
+          <h3 style="color:var(--danger-text); margin-bottom:0.3rem;">Myth Busted: <code>SERIALIZABLE ≠ Pessimistic Locking</code></h3>
+          <p style="font-size:0.88rem; margin:0;">
+            <strong>Isolation Level</strong> decides: <em>“Can Transaction A see uncommitted data?”</em> (<strong>visibility guarantees</strong>).<br />
+            <strong>Locking Strategy</strong> decides: <em>“Can Transaction B update this row while A is working?”</em> (<strong>update coordination</strong>).
+          </p>
+        </div>
+
+        <div class="code-wrap">
+          <div class="code-head">
+            <span>Oracle Default (READ COMMITTED) + Pessimistic Row Lock</span>
+            <button type="button" class="copy-mini" data-copy="sqlCombo">Copy</button>
+          </div>
+          <pre id="sqlCombo"><code><span class="cmt">-- Isolation Level: READ COMMITTED (Oracle default)</span>
+<span class="cmt">-- Locking Strategy: Pessimistic (explicit row lock)</span>
+<span class="kw">BEGIN</span>;
+  <span class="kw">SELECT</span> balance <span class="kw">FROM</span> account <span class="kw">WHERE</span> id = <span class="num">1</span> <span class="kw">FOR UPDATE</span>;
+  <span class="kw">UPDATE</span> account <span class="kw">SET</span> balance = balance - <span class="num">5000</span> <span class="kw">WHERE</span> id = <span class="num">1</span>;
+<span class="kw">COMMIT</span>;</code></pre>
+        </div>
+        <p style="font-size:0.84rem; margin-top:0.5rem;">
+          Normally under <code>READ COMMITTED</code>, T2 could update the row right after T1 reads it. Adding <code>FOR UPDATE</code> makes T2 wait—<strong>same isolation level, different locking strategy</strong>.
+        </p>
+      </section>
+
+      <!-- =========================================
+           7. REAL-WORLD EXAMPLES & DECISION MATRIX
+           ========================================= -->
+      <section id="matrix">
+        <div class="section-header">
+          <span class="step-num">7</span>
+          <h2>Real-World Systems &amp; Decision Matrix</h2>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:1.25rem;">
+          <div class="card">
+            <span class="badge badge-pess" style="margin-bottom:0.4rem;">Pessimistic</span>
+            <h4>Banking Transfer</h4>
+            <p style="font-size:0.8rem; margin:0;"><code>READ COMMITTED</code> + <code>SELECT ... FOR UPDATE</code>. Extremely common in banking.</p>
+          </div>
+          <div class="card">
+            <span class="badge badge-pess" style="margin-bottom:0.4rem;">Pessimistic</span>
+            <h4>Stock Trading</h4>
+            <p style="font-size:0.8rem; margin:0;">100 shares left, two buyers simultaneously. Lock inventory so only one succeeds.</p>
+          </div>
+          <div class="card">
+            <span class="badge badge-pess" style="margin-bottom:0.4rem;">Pessimistic</span>
+            <h4>Flight Seat 12A</h4>
+            <p style="font-size:0.8rem; margin:0;">Double booking is unacceptable—lock the seat row during checkout.</p>
+          </div>
+          <div class="card">
+            <span class="badge badge-opt" style="margin-bottom:0.4rem;">Optimistic</span>
+            <h4>Social Media Profile</h4>
+            <p style="font-size:0.8rem; margin:0;">Millions of users, very few conflicts. No need to lock every profile.</p>
+          </div>
+        </div>
+
+        <!-- Interactive Filter Buttons -->
+        <div class="filter-row">
+          <button type="button" class="filter-btn active" data-filter="all">All Systems (8)</button>
+          <button type="button" class="filter-btn" data-filter="pess">Pessimistic Only</button>
+          <button type="button" class="filter-btn" data-filter="opt">Optimistic Only</button>
+        </div>
+
+        <div class="db-table-wrap">
+          <table id="decisionTable">
+            <thead>
+              <tr>
+                <th>System</th>
+                <th>Preferred Strategy</th>
+                <th>Why</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-strat="pess">
+                <td><strong>Bank account withdrawal</strong></td>
+                <td><span class="badge badge-pess">Pessimistic</span></td>
+                <td>Money must never be updated concurrently.</td>
+              </tr>
+              <tr data-strat="pess">
+                <td><strong>ATM</strong></td>
+                <td><span class="badge badge-pess">Pessimistic</span></td>
+                <td>Prevent simultaneous withdrawals from the same account.</td>
+              </tr>
+              <tr data-strat="pess">
+                <td><strong>Stock exchange order matching</strong></td>
+                <td><span class="badge badge-pess">Pessimistic</span></td>
+                <td>Prevent overselling and maintain strict consistency.</td>
+              </tr>
+              <tr data-strat="pess">
+                <td><strong>Flight seat booking</strong></td>
+                <td><span class="badge badge-pess">Pessimistic</span></td>
+                <td>One seat cannot be sold twice.</td>
+              </tr>
+              <tr data-strat="pess">
+                <td><strong>Hotel room booking</strong></td>
+                <td><span class="badge badge-pess">Pessimistic</span></td>
+                <td>Avoid double booking.</td>
+              </tr>
+              <tr data-strat="opt">
+                <td><strong>User profile editing</strong></td>
+                <td><span class="badge badge-opt">Optimistic</span></td>
+                <td>Conflicts are uncommon; better scalability.</td>
+              </tr>
+              <tr data-strat="opt">
+                <td><strong>Blog or wiki editing</strong></td>
+                <td><span class="badge badge-opt">Optimistic</span></td>
+                <td>Concurrent edits are infrequent; retry is acceptable.</td>
+              </tr>
+              <tr data-strat="opt">
+                <td><strong>Product catalog management</strong></td>
+                <td><span class="badge badge-opt">Optimistic</span></td>
+                <td>Reads dominate writes, so avoiding locks improves throughput.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- =========================================
+           8. INTERVIEW TAKEAWAY CALLOUT BOX
+           ========================================= -->
+      <section id="takeaway">
+        <div class="takeaway-box">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:0.75rem;">
+            <div>
+              <span class="badge badge-iso">Interview Gold</span>
+              <h2 style="font-size:1.3rem; margin-top:0.35rem;">Interview Takeaway</h2>
+            </div>
+            <button id="copyAnswerBtn" type="button" class="btn btn-primary">Copy Interview Answer</button>
+          </div>
+
+          <blockquote id="interviewQuote" class="takeaway-quote">
+            Isolation levels define the visibility guarantees between concurrent transactions (what a transaction is allowed to see). Locking strategies define how concurrent updates are coordinated (who can modify data and when). They complement each other rather than replace each other.
+          </blockquote>
+
+          <p style="font-size:0.88rem; margin:0; color:var(--text);">
+            <strong>Oracle Real-World Pattern:</strong> You will commonly see <code>READ COMMITTED</code> isolation combined with <strong>pessimistic row locking</strong> (<code>SELECT ... FOR UPDATE</code>) for critical operations like payments, inventory, or account balances—and <strong>optimistic locking</strong> with a <code>version</code> column for business entities that are edited infrequently but read often.
+          </p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    /* =========================================
+       DARK / LIGHT MODE TOGGLE
+       ========================================= */
+    const htmlEl = document.documentElement;
+    const themeToggle = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    const themeLabel = document.getElementById('themeLabel');
+
+    function setTheme(mode) {
+      if (mode === 'dark') {
+        htmlEl.classList.add('dark');
+        themeIcon.textContent = '☀️';
+        themeLabel.textContent = 'Light';
+      } else {
+        htmlEl.classList.remove('dark');
+        themeIcon.textContent = '🌙';
+        themeLabel.textContent = 'Dark';
+      }
+      localStorage.setItem('locking-theme', mode);
+    }
+
+    const savedTheme = localStorage.getItem('locking-theme') ||
+      (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    setTheme(savedTheme);
+    themeToggle.addEventListener('click', () => {
+      setTheme(htmlEl.classList.contains('dark') ? 'light' : 'dark');
+    });
+
+    /* =========================================
+       INTERACTIVE SIMULATOR
+       ========================================= */
+    const simModes = {
+      none: {
+        title: 'Without Any Lock (Lost Update)',
+        badgeClass: 'badge-danger',
+        steps: [
+          { col: 't1', text: 'READ balance → 10000', bal: '10000', ver: '5', lock: ['Unlocked', 'badge-opt'], rows: '—', alert: ['Both transactions start with no lock.', ''], cls: '' },
+          { col: 't2', text: 'READ balance → 10000', bal: '10000', ver: '5', lock: ['Unlocked', 'badge-opt'], rows: '—', alert: ['T2 also reads the stale balance 10000.', 'warn'], cls: 'warn' },
+          { col: 't1', text: 'UPDATE account SET balance = 9000;\nCOMMIT;', bal: '9000', ver: '5', lock: ['Unlocked', 'badge-opt'], rows: '1', alert: ['T1 writes 9000 successfully.', 'ok'], cls: 'ok' },
+          { col: 't2', text: 'UPDATE account SET balance = 8000;\nCOMMIT;  -- Overwrites T1!', bal: '8000', ver: '5', lock: ['Unlocked', 'badge-opt'], rows: '1', alert: ['LOST UPDATE! T2 overwrote T1. Expected 7000, got 8000 (₹1,000 vanished).', 'danger'], cls: 'bad' }
+        ]
+      },
+      pess: {
+        title: 'Pessimistic Locking (FOR UPDATE)',
+        badgeClass: 'badge-pess',
+        steps: [
+          { col: 't1', text: 'SELECT * FROM account\nWHERE id = 1 FOR UPDATE;\n-- Row LOCKED by T1', bal: '10000', ver: '5', lock: ['Locked by T1', 'badge-pess'], rows: '—', alert: ['T1 acquires an exclusive row lock.', 'warn'], cls: 'warn' },
+          { col: 't2', text: 'SELECT * FROM account\nWHERE id = 1 FOR UPDATE;\n-- WAITING for T1...', bal: '10000', ver: '5', lock: ['Locked by T1 (T2 waiting)', 'badge-pess'], rows: '—', alert: ['T2 is blocked until T1 commits and releases the lock.', 'warn'], cls: 'warn' },
+          { col: 't1', text: 'UPDATE account SET balance = 9000;\nCOMMIT;  -- UNLOCKS row', bal: '9000', ver: '5', lock: ['Unlocked → Acquired by T2', 'badge-pess'], rows: '1', alert: ['T1 commits 9000 and unlocks the row.', 'ok'], cls: 'ok' },
+          { col: 't2', text: 'Reads balance = 9000\nUPDATE account SET balance = 7000;\nCOMMIT;', bal: '7000', ver: '5', lock: ['Unlocked', 'badge-opt'], rows: '1', alert: ['SUCCESS! Final balance is 7000. Zero lost updates.', 'ok'], cls: 'ok' }
+        ]
+      },
+      opt: {
+        title: 'Optimistic Locking (Version Column)',
+        badgeClass: 'badge-opt',
+        steps: [
+          { col: 't1', text: 'READ balance=10000, version=5', bal: '10000', ver: '5', lock: ['Unlocked', 'badge-opt'], rows: '—', alert: ['No lock acquired. T1 snapshots version=5.', ''], cls: '' },
+          { col: 't2', text: 'READ balance=10000, version=5', bal: '10000', ver: '5', lock: ['Unlocked', 'badge-opt'], rows: '—', alert: ['T2 also reads balance=10000, version=5 concurrently.', ''], cls: '' },
+          { col: 't1', text: 'UPDATE account\nSET balance=9000, version=6\nWHERE id=1 AND version=5;\n-- 1 row updated!', bal: '9000', ver: '6', lock: ['Unlocked', 'badge-opt'], rows: '1', alert: ['T1 succeeds! Version incremented from 5 → 6.', 'ok'], cls: 'ok' },
+          { col: 't2', text: 'UPDATE account\nSET balance=8000, version=6\nWHERE id=1 AND version=5;\n-- 0 rows updated! CONFLICT', bal: '9000', ver: '6', lock: ['Unlocked', 'badge-opt'], rows: '0 (CONFLICT)', alert: ['CONFLICT DETECTED! DB version is 6, query expected 5. 0 rows updated — application retries T2!', 'danger'], cls: 'bad' }
+        ]
+      }
+    };
+
+    let curMode = 'none';
+    let curStep = 1;
+
+    const simTitle = document.getElementById('simTitle');
+    const simStepBadge = document.getElementById('simStepBadge');
+    const dbBalance = document.getElementById('dbBalance');
+    const dbVersion = document.getElementById('dbVersion');
+    const dbLock = document.getElementById('dbLock');
+    const dbRowsUpdated = document.getElementById('dbRowsUpdated');
+    const simT1 = document.getElementById('simT1');
+    const simT2 = document.getElementById('simT2');
+    const simAlert = document.getElementById('simAlert');
+    const simNextBtn = document.getElementById('simNextBtn');
+    const simResetBtn = document.getElementById('simResetBtn');
+
+    function renderSim() {
+      const m = simModes[curMode];
+      simTitle.textContent = m.title;
+      simStepBadge.textContent = `Step ${curStep} / ${m.steps.length}`;
+      simStepBadge.className = `badge ${m.badgeClass}`;
+
+      const state = m.steps[Math.max(0, curStep - 1)];
+      dbBalance.textContent = curStep === 0 ? '10000' : state.bal;
+      dbVersion.textContent = curStep === 0 ? '5' : state.ver;
+      dbLock.innerHTML = `<span class="badge ${state.lock[1]}">${state.lock[0]}</span>`;
+      dbRowsUpdated.textContent = curStep === 0 ? '—' : state.rows;
+
+      simT1.innerHTML = '';
+      simT2.innerHTML = '';
+
+      m.steps.forEach((s, idx) => {
+        const div = document.createElement('div');
+        div.className = 'tx-event';
+        if (idx < curStep) div.classList.add('visible');
+        if (idx === curStep - 1) div.classList.add('current');
+        if (idx < curStep && s.cls) div.classList.add(s.cls);
+        div.textContent = `${idx + 1}. ${s.text}`;
+        (s.col === 't1' ? simT1 : simT2).appendChild(div);
+      });
+
+      simAlert.textContent = state.alert[0];
+      simAlert.className = 'sim-alert ' + state.alert[1];
+      simNextBtn.disabled = curStep >= m.steps.length;
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        curMode = btn.getAttribute('data-mode');
+        curStep = 1;
+        renderSim();
+      });
+    });
+
+    simNextBtn.addEventListener('click', () => {
+      if (curStep < simModes[curMode].steps.length) { curStep++; renderSim(); }
+    });
+    simResetBtn.addEventListener('click', () => { curStep = 1; renderSim(); });
+    renderSim();
+
+    /* =========================================
+       DECISION MATRIX FILTER
+       ========================================= */
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const filter = btn.getAttribute('data-filter');
+        document.querySelectorAll('#decisionTable tbody tr').forEach(row => {
+          row.style.display = (filter === 'all' || row.getAttribute('data-strat') === filter) ? '' : 'none';
+        });
+      });
+    });
+
+    /* =========================================
+       COPY HELPERS
+       ========================================= */
+    function copyText(text, btn, orig) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = orig; }, 1800);
+      } catch (e) {
+        btn.textContent = 'Ctrl+C';
+      }
+      document.body.removeChild(ta);
+    }
+
+    document.querySelectorAll('.copy-mini').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const el = document.getElementById(btn.getAttribute('data-copy'));
+        if (el) copyText(el.innerText.trim(), btn, 'Copy');
+      });
+    });
+
+    const copyAnswerBtn = document.getElementById('copyAnswerBtn');
+    const interviewQuote = document.getElementById('interviewQuote');
+    copyAnswerBtn.addEventListener('click', () => {
+      copyText(interviewQuote.innerText.trim(), copyAnswerBtn, 'Copy Interview Answer');
+    });
+
+    /* =========================================
+       SCROLL SPY FOR SIDEBAR TOC
+       ========================================= */
+    const sections = document.querySelectorAll('main section[id]');
+    const tocLinks = document.querySelectorAll('.toc-link');
+    window.addEventListener('scroll', () => {
+      let current = 'hero';
+      sections.forEach(sec => {
+        if (sec.getBoundingClientRect().top <= 140) current = sec.getAttribute('id');
+      });
+      tocLinks.forEach(link => {
+        link.classList.toggle('active', link.getAttribute('href') === `#${current}`);
+      });
+    }, { passive: true });
+  </script>
+</body>
+</html>

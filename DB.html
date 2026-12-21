@@ -1792,6 +1792,14 @@ CREATE INDEX idx_orders_user_date ON orders (user_id, created_at);</pre
       >
         Detailed notes about sharding
       </a>
+
+      <a
+        href="pessimistic_vs_optimistic_locking.html"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Pessimistic and Optimistic lock
+      </a>
       <h2>6. Scaling a database</h2>
       <h3>Replication: copies for safety and read speed</h3>
       <figure class="fig">
@@ -2010,10 +2018,10 @@ CREATE INDEX idx_orders_user_date ON orders (user_id, created_at);</pre
           is shared or grows without limit (a user with millions of posts).
         </li>
         <li>
-          <b>Cassandra writes are fast</b> because of the LSM tree: write to the
-          commit log and memory table, flush to sorted files (SSTables) later,
-          merge in the background. B-trees update pages in place, so they favor
-          reads; LSM trees favor writes.
+          <b><a href="cassandra.html">Cassandra writes are fast</a></b> because
+          of the LSM tree: write to the commit log and memory table, flush to
+          sorted files (SSTables) later, merge in the background. B-trees update
+          pages in place, so they favor reads; LSM trees favor writes.
         </li>
         <li>
           <b>Redis</b> keeps data in memory with structures like strings,
