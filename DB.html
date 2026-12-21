@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Database Notes for Interviews: SQL and NoSQL</title>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#5f5f58;--box:#fff;--line:#8a8a80;--card:#f0efe9;--acc:#2f6fed;--acc2:#0f9d73;--warn:#d6453d;--kaf:#f2a900;--ar:#6b6b62;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#161615;--fg:#ecebe6;--mut:#a3a29a;--box:#232321;--line:#6d6c64;--card:#202020;--acc:#6d9bff;--acc2:#3dd6a6;--warn:#ff7b72;--kaf:#ffc83d;--ar:#a3a29a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:1.9rem;line-height:1.2;margin:0 0 6px}
+h2{font-size:1.4rem;margin:44px 0 10px;padding-top:18px;border-top:1px solid var(--line)}
+h3{font-size:1.1rem;margin:26px 0 6px}
+p,li{margin:8px 0}
+.sub{color:var(--mut);margin:0 0 18px}
+.lead{background:var(--card);border-radius:12px;padding:14px 16px}
+.fig{margin:16px 0;background:var(--card);border-radius:12px;padding:12px;overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:620px;height:auto}
+.fig figcaption{font-size:.85rem;color:var(--mut);margin-top:6px}
+pre,code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88rem}
+pre{background:var(--card);border-radius:10px;padding:10px 14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--card)}
+.tw{overflow-x:auto}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.cols{grid-template-columns:1fr}}
+.pc{background:var(--card);border-radius:10px;padding:4px 14px}
+.q{border-left:4px solid var(--acc);padding:2px 14px;margin:14px 0;background:var(--card);border-radius:0 10px 10px 0}
+.key{border:2px solid var(--kaf);border-radius:12px;padding:12px 16px;margin-top:18px}
+svg text{fill:var(--fg);font:600 13px system-ui,sans-serif}
+svg .s{font-size:11px;font-weight:400;fill:var(--mut)}
+svg .z{font-size:12px;font-weight:700;fill:var(--mut);letter-spacing:.04em}
+svg .b{fill:var(--box);stroke:var(--line);stroke-width:1.5}
+svg .c{fill:var(--box);stroke:var(--acc);stroke-width:2}
+svg .st{fill:var(--box);stroke:var(--acc2);stroke-width:2}
+svg .k{fill:var(--box);stroke:var(--kaf);stroke-width:2.5}
+svg .zone{fill:none;stroke:var(--line);stroke-width:1.2;stroke-dasharray:6 4}
+svg .l{stroke:var(--ar);stroke-width:1.6;fill:none;marker-end:url(#ar)}
+svg .ld{stroke:var(--ar);stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#ar)}
+svg .ln{stroke:var(--ar);stroke-width:1.6;fill:none}
+svg .life{stroke:var(--line);stroke-width:1;stroke-dasharray:3 4}
+svg .bad{stroke:var(--warn);stroke-width:1.6;fill:none;stroke-dasharray:4 4}
+svg .badt{fill:var(--warn)}
+svg .fut{stroke-dasharray:4 3}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" style="fill:var(--ar)"/></marker></defs></svg>
+<main>
+<style>:not(pre)>code{background:#7c3aed1f;color:#7c3aed;padding:.05rem .35rem;border-radius:5px}pre{background:#0f172a!important;color:#e2e8f0!important;border-left:4px solid #a78bfa;border-radius:10px;padding:.8rem 1rem;overflow-x:auto}.tc{color:#64748b;font-style:italic}.tk{color:#f472b6;font-weight:600}.tt{color:#22d3ee}.tn{color:#fb923c}h2{padding:.35rem .7rem;border-left:6px solid var(--qc,#7c3aed);border-radius:6px;background:linear-gradient(90deg,color-mix(in srgb,var(--qc,#7c3aed) 18%,transparent),transparent)}h2:nth-of-type(6n+1){--qc:#2563eb}h2:nth-of-type(6n+2){--qc:#ea580c}h2:nth-of-type(6n+3){--qc:#0d9488}h2:nth-of-type(6n+4){--qc:#7c3aed}h2:nth-of-type(6n+5){--qc:#db2777}h2:nth-of-type(6n+6){--qc:#4f46e5}th{background:color-mix(in srgb,#7c3aed 18%,transparent)}.flow{stroke-dasharray:6 4;animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-20}}@media (prefers-reduced-motion:reduce){.flow{animation:none}}.sim .bar{display:flex;flex-wrap:wrap;gap:.5rem;margin:.6rem 0}.sim button,.sim select{font:inherit;padding:.5rem .8rem;border:1px solid #7c3aed;border-radius:8px;background:#7c3aed1f;color:inherit;cursor:pointer}.sim button:hover{background:#7c3aed40}.lg p{margin:.3rem 0;padding:.4rem .7rem;border-left:4px solid #6b7280;border-radius:6px;background:#6b72801a}.lg p.ok{border-color:#16a34a;background:#16a34a1f}.lg p.bad{border-color:#dc2626;background:#dc26261f}.say{background:#16a34a1f;border-left:4px solid #16a34a;padding:.5rem .8rem;border-radius:8px}@media (prefers-color-scheme:dark){:root:not([data-theme='light']) :not(pre)>code{color:#c4b5fd}}:root[data-theme='dark'] :not(pre)>code{color:#c4b5fd}</style>
+<h1>Database Notes for Interviews: SQL and NoSQL</h1>
+<p class="sub">Topics to know · SQL · Indexes · Transactions · Scaling · NoSQL · Interview questions</p>
+<p class="lead">A database stores data so you can find it fast, change it safely, and not lose it. Interviews check three things: <b>(1)</b> can you write SQL, <b>(2)</b> do you understand how a database works inside (indexes, transactions), and <b>(3)</b> can you choose and scale the right database. This page covers all three with diagrams and two animations.</p>
+
+<h2>1. The big picture</h2>
+<figure class="fig"><svg viewBox="0 0 760 290" role="img" aria-label="Database families: relational, NoSQL (key-value, document, wide-column, graph), and specialized">
+<rect class="c" x="310" y="10" width="140" height="36" rx="8"/><text x="380" y="33" text-anchor="middle">Databases</text>
+<rect class="b" x="20" y="90" width="210" height="64" rx="8"/><text x="125" y="112" text-anchor="middle">Relational (SQL)</text><text class="s" x="125" y="130" text-anchor="middle">tables, joins, ACID</text><text class="s" x="125" y="145" text-anchor="middle">MySQL · PostgreSQL · Oracle</text>
+<rect class="k" x="270" y="90" width="220" height="64" rx="8"/><text x="380" y="112" text-anchor="middle">NoSQL</text><text class="s" x="380" y="130" text-anchor="middle">flexible schema, scale out</text><text class="s" x="380" y="145" text-anchor="middle">4 main types below</text>
+<rect class="b" x="530" y="90" width="210" height="64" rx="8"/><text x="635" y="112" text-anchor="middle">Specialized / NewSQL</text><text class="s" x="635" y="130" text-anchor="middle">Time-series: InfluxDB</text><text class="s" x="635" y="145" text-anchor="middle">Search: Elasticsearch · NewSQL: Spanner</text>
+<path class="l" d="M380 46V68H125V90"/><path class="l" d="M380 46V90"/><path class="l" d="M380 46V68H635V90"/>
+<rect class="st" x="125" y="200" width="120" height="70" rx="8"/><text x="185" y="222" text-anchor="middle">Key-Value</text><text class="s" x="185" y="240" text-anchor="middle">Redis</text><text class="s" x="185" y="255" text-anchor="middle">DynamoDB</text>
+<rect class="st" x="255" y="200" width="120" height="70" rx="8"/><text x="315" y="222" text-anchor="middle">Document</text><text class="s" x="315" y="240" text-anchor="middle">MongoDB</text><text class="s" x="315" y="255" text-anchor="middle">CouchDB</text>
+<rect class="st" x="385" y="200" width="120" height="70" rx="8"/><text x="445" y="222" text-anchor="middle">Wide-column</text><text class="s" x="445" y="240" text-anchor="middle">Cassandra</text><text class="s" x="445" y="255" text-anchor="middle">HBase</text>
+<rect class="st" x="515" y="200" width="120" height="70" rx="8"/><text x="575" y="222" text-anchor="middle">Graph</text><text class="s" x="575" y="240" text-anchor="middle">Neo4j</text><text class="s" x="575" y="255" text-anchor="middle">relationships</text>
+<path class="l" d="M380 154V177H185V200"/><path class="l" d="M380 154V177H315V200"/><path class="l" d="M380 154V177H445V200"/><path class="l" d="M380 154V177H575V200"/>
+</svg></figure>
+
+<h2>2. Basics you must know</h2>
+<div class="tw"><table>
+<tr><th>Term</th><th>Simple meaning</th></tr>
+<tr><td><b>Primary key</b></td><td>Unique, never NULL. Identifies one row.</td></tr>
+<tr><td><b>Foreign key</b></td><td>A column that points to another table's primary key. Keeps links valid.</td></tr>
+<tr><td><b>Unique key</b></td><td>No duplicates. A table can have many; NULL is usually allowed.</td></tr>
+<tr><td><b>Composite key</b></td><td>A key made of 2 or more columns.</td></tr>
+<tr><td><b>Schema</b></td><td>The structure: tables, columns, types, constraints.</td></tr>
+<tr><td><b>Constraint</b></td><td>A rule the database enforces: NOT NULL, UNIQUE, CHECK, FOREIGN KEY.</td></tr>
+<tr><td><b>View</b></td><td>A saved query that looks like a table. A <i>materialized</i> view stores the result.</td></tr>
+</table></div>
+<h3>ACID (what a transaction guarantees)</h3>
+<div class="tw"><table>
+<tr><th>Letter</th><th>Meaning</th><th>Bank example</th></tr>
+<tr><td><b>A</b>tomicity</td><td>All steps happen, or none</td><td>Debit and credit both happen, or neither</td></tr>
+<tr><td><b>C</b>onsistency</td><td>Rules (constraints) always hold after the transaction</td><td>Balance never goes negative if forbidden</td></tr>
+<tr><td><b>I</b>solation</td><td>Parallel transactions do not disturb each other</td><td>Two transfers on one account do not mix up</td></tr>
+<tr><td><b>D</b>urability</td><td>Once committed, data survives a crash</td><td>Power cut after "success" does not lose it</td></tr>
+</table></div>
+<h3>Normalization</h3>
+<ul>
+<li><b>1NF:</b> each cell holds one value (no lists in a cell).</li>
+<li><b>2NF:</b> 1NF + every non-key column depends on the <b>whole</b> key (no partial dependency).</li>
+<li><b>3NF:</b> 2NF + non-key columns depend <b>only on the key</b> (no transitive dependency, such as storing city and pincode's state together).</li>
+<li><b>Why:</b> no repeated data, no update mistakes. <b>Denormalize</b> (copy data on purpose) when reads must be fast and joins are too slow.</li>
+</ul>
+
+<h2>3. SQL essentials</h2>
+<h3>Order in which a query runs</h3>
+<figure class="fig"><svg viewBox="0 0 760 90" role="img" aria-label="SQL execution order: FROM and JOIN, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT">
+<rect class="b" x="6" y="30" width="94" height="40" rx="8"/><text x="53" y="55" text-anchor="middle">FROM+JOIN</text>
+<rect class="b" x="114" y="30" width="94" height="40" rx="8"/><text x="161" y="55" text-anchor="middle">WHERE</text>
+<rect class="b" x="222" y="30" width="94" height="40" rx="8"/><text x="269" y="55" text-anchor="middle">GROUP BY</text>
+<rect class="b" x="330" y="30" width="94" height="40" rx="8"/><text x="377" y="55" text-anchor="middle">HAVING</text>
+<rect class="k" x="438" y="30" width="94" height="40" rx="8"/><text x="485" y="55" text-anchor="middle">SELECT</text>
+<rect class="b" x="546" y="30" width="94" height="40" rx="8"/><text x="593" y="55" text-anchor="middle">ORDER BY</text>
+<rect class="st" x="654" y="30" width="94" height="40" rx="8"/><text x="701" y="55" text-anchor="middle">LIMIT</text>
+<path class="l flow" d="M100 50H114M208 50H222M316 50H330M424 50H438M532 50H546M640 50H654"/>
+<text class="s" x="53" y="22" text-anchor="middle">1</text><text class="s" x="161" y="22" text-anchor="middle">2</text><text class="s" x="269" y="22" text-anchor="middle">3</text><text class="s" x="377" y="22" text-anchor="middle">4</text><text class="s" x="485" y="22" text-anchor="middle">5</text><text class="s" x="593" y="22" text-anchor="middle">6</text><text class="s" x="701" y="22" text-anchor="middle">7</text>
+</svg><figcaption>This is why you cannot use a SELECT alias inside WHERE: WHERE runs before SELECT.</figcaption></figure>
+<h3>Joins (tables: customers and orders)</h3>
+<div class="tw"><table>
+<tr><th>Join</th><th>Returns</th></tr>
+<tr><td><b>INNER JOIN</b></td><td>Only rows that match in both tables</td></tr>
+<tr><td><b>LEFT JOIN</b></td><td>All rows from the left table, matched rows from the right (NULL if no match)</td></tr>
+<tr><td><b>RIGHT JOIN</b></td><td>The mirror of LEFT JOIN</td></tr>
+<tr><td><b>FULL JOIN</b></td><td>All rows from both, with NULL where there is no match</td></tr>
+<tr><td><b>CROSS JOIN</b></td><td>Every row with every row (A x B)</td></tr>
+<tr><td><b>SELF JOIN</b></td><td>A table joined with itself (employee and manager)</td></tr>
+</table></div>
+<h3>Queries asked again and again</h3>
+<pre>-- 2nd highest salary
+SELECT MAX(salary) FROM employees
+WHERE salary &lt; (SELECT MAX(salary) FROM employees);
+
+-- duplicate emails
+SELECT email, COUNT(*) FROM users
+GROUP BY email HAVING COUNT(*) &gt; 1;
+
+-- customers with no orders
+SELECT c.name FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.id IS NULL;
+
+-- top 2 salaries in each department
+SELECT * FROM (
+  SELECT name, dept, salary,
+         ROW_NUMBER() OVER (PARTITION BY dept ORDER BY salary DESC) AS rn
+  FROM employees) t
+WHERE rn &lt;= 2;</pre>
+<p><b>Window functions</b> (<code>ROW_NUMBER</code>, <code>RANK</code>, <code>DENSE_RANK</code>, <code>LAG</code>, <code>SUM() OVER</code>) calculate across related rows without collapsing them like GROUP BY does. A <b>CTE</b> (<code>WITH x AS (...)</code>) is a named subquery that makes long queries readable.</p>
+
+<h2>4. Indexes (with animation)</h2>
+<p>An index is like the index of a book: instead of reading every page (a <b>full table scan</b>), you jump to the right place. Most databases use a <b>B+ tree</b>: a sorted, balanced tree where the leaves hold the keys (and pointers to rows). Search takes a few steps, even for millions of rows (O(log N)).</p>
+<div class="sim">
+<svg viewBox="0 0 760 230" role="img" aria-label="A small B plus tree: root 40, internal nodes 20 and 60, four leaves">
+<g style="stroke:#7c3aed;stroke-opacity:.5;fill:none"><path d="M380 46L220 90"/><path d="M380 46L540 90"/><path d="M220 126L130 170"/><path d="M220 126L310 170"/><path d="M540 126L450 170"/><path d="M540 126L630 170"/></g>
+<rect id="bn0" class="b" x="330" y="10" width="100" height="36" rx="8"/><text x="380" y="33" text-anchor="middle">40</text>
+<rect id="bn1" class="b" x="170" y="90" width="100" height="36" rx="8"/><text x="220" y="113" text-anchor="middle">20</text>
+<rect id="bn2" class="b" x="490" y="90" width="100" height="36" rx="8"/><text x="540" y="113" text-anchor="middle">60</text>
+<rect id="bn3" class="b" x="65" y="170" width="130" height="36" rx="8"/><text x="130" y="193" text-anchor="middle">5 · 10 · 15</text>
+<rect id="bn4" class="b" x="245" y="170" width="130" height="36" rx="8"/><text x="310" y="193" text-anchor="middle">20 · 25 · 35</text>
+<rect id="bn5" class="b" x="385" y="170" width="130" height="36" rx="8"/><text x="450" y="193" text-anchor="middle">40 · 50 · 55</text>
+<rect id="bn6" class="b" x="565" y="170" width="130" height="36" rx="8"/><text x="630" y="193" text-anchor="middle">60 · 70 · 90</text>
+</svg>
+<div class="bar"><label>Search for key <select id="bk"><option>10</option><option>25</option><option selected>50</option><option>70</option><option>33</option></select></label><button id="bgo">Search the index</button><button id="brz">Reset</button></div>
+<div id="bl" class="lg"></div>
+</div>
+<p><b>Try 33:</b> it is not in the table, and the index tells you so after 3 steps, without scanning.</p>
+<div class="tw"><table>
+<tr><th>Index idea</th><th>Meaning</th></tr>
+<tr><td><b>Clustered</b></td><td>The table rows are stored in the index order. Only one per table (often the primary key).</td></tr>
+<tr><td><b>Non-clustered (secondary)</b></td><td>A separate structure that points to the rows. Many allowed.</td></tr>
+<tr><td><b>Composite</b></td><td>On several columns. <b>Leftmost prefix rule:</b> an index on (user_id, created_at) helps queries on user_id, or user_id + created_at, but not on created_at alone.</td></tr>
+<tr><td><b>Covering</b></td><td>The index has every column the query needs, so the table is never touched.</td></tr>
+<tr><td><b>Hash index</b></td><td>Very fast for equality (=), useless for ranges and sorting.</td></tr>
+</table></div>
+<pre>CREATE INDEX idx_orders_user_date ON orders (user_id, created_at);</pre>
+<p><b>When an index does not help:</b> a function on the column (<code>WHERE LOWER(email) = ...</code>), a leading wildcard (<code>LIKE '%abc'</code>), a type mismatch, or a column with very few distinct values (like gender). <b>Cost:</b> every index uses space and makes INSERT, UPDATE and DELETE slower.</p>
+
+<h2>5. Transactions and isolation (with animation)</h2>
+<p>A transaction groups steps so they succeed or fail together. Try a money transfer of ₹30 from A to B:</p>
+<div class="sim">
+<svg viewBox="0 0 760 170" role="img" aria-label="Transfer from account A to account B with a total check">
+<rect id="ra" class="st" x="40" y="25" width="210" height="80" rx="10"/><text x="145" y="52" text-anchor="middle">Account A</text><text id="ta" x="145" y="84" text-anchor="middle">₹ 100</text>
+<rect id="rb" class="st" x="510" y="25" width="210" height="80" rx="10"/><text x="615" y="52" text-anchor="middle">Account B</text><text id="tb" x="615" y="84" text-anchor="middle">₹ 50</text>
+<path class="l flow" d="M250 65H510"/><text class="s" x="380" y="55" text-anchor="middle">transfer ₹30</text>
+<text id="ttot" x="380" y="140" text-anchor="middle">Total money: ₹ 150  ✔ consistent</text>
+</svg>
+<div class="bar"><button id="t1">Normal transfer (with transaction)</button><button id="t2">Crash in the middle, WITH transaction</button><button id="t3">Crash in the middle, NO transaction</button><button id="t4">Reset</button></div>
+<div id="txlog" class="lg"></div>
+</div>
+<h3>Isolation levels and problems</h3>
+<ul>
+<li><b>Dirty read:</b> you read data another transaction has not committed yet.</li>
+<li><b>Non-repeatable read:</b> you read a row twice and get different values (someone updated it in between).</li>
+<li><b>Phantom read:</b> you run the same query twice and new rows appear.</li>
+<li><b>Lost update:</b> two transactions read the same value and both write, so one update disappears.</li>
+</ul>
+<div class="tw"><table>
+<tr><th>Level</th><th>Dirty read</th><th>Non-repeatable</th><th>Phantom</th></tr>
+<tr><td>Read Uncommitted</td><td>Possible</td><td>Possible</td><td>Possible</td></tr>
+<tr><td>Read Committed</td><td>Prevented</td><td>Possible</td><td>Possible</td></tr>
+<tr><td>Repeatable Read</td><td>Prevented</td><td>Prevented</td><td>Possible (standard rules)</td></tr>
+<tr><td>Serializable</td><td>Prevented</td><td>Prevented</td><td>Prevented</td></tr>
+</table></div>
+<p>Higher levels are safer but slower. Real engines differ a little: for example PostgreSQL defaults to Read Committed and MySQL InnoDB to Repeatable Read. <b>MVCC</b> keeps several versions of a row, so readers do not block writers. <b>Locks:</b> shared (read) and exclusive (write). A <b>deadlock</b> is two transactions waiting for each other. The database detects it and kills one. Avoid it by locking rows in the same order every time, and by keeping transactions short.</p>
+
+<h2>6. Scaling a database</h2>
+<h3>Replication: copies for safety and read speed</h3>
+<figure class="fig"><svg viewBox="0 0 760 230" role="img" aria-label="Leader follower replication: app writes to leader, leader sends changes to followers, reads go to followers">
+<rect class="c" x="20" y="90" width="110" height="46" rx="8"/><text x="75" y="117" text-anchor="middle">App</text>
+<rect class="k" x="270" y="90" width="150" height="46" rx="8"/><text x="345" y="111" text-anchor="middle">Leader (primary)</text><text class="s" x="345" y="126" text-anchor="middle">takes all writes</text>
+<rect class="st" x="560" y="20" width="170" height="46" rx="8"/><text x="645" y="41" text-anchor="middle">Follower 1</text><text class="s" x="645" y="56" text-anchor="middle">serves reads</text>
+<rect class="st" x="560" y="160" width="170" height="46" rx="8"/><text x="645" y="181" text-anchor="middle">Follower 2</text><text class="s" x="645" y="196" text-anchor="middle">serves reads</text>
+<path class="l" d="M130 113H270"/><text class="s" x="200" y="105" text-anchor="middle">writes</text>
+<path class="l flow" d="M420 105L560 43"/><path class="l flow" d="M420 120L560 183"/><text class="s" x="495" y="100" text-anchor="middle">copy changes (log)</text>
+<path class="ld" d="M130 100L560 50"/><text class="s" x="350" y="62" text-anchor="middle">reads</text>
+</svg><figcaption>Copying is usually asynchronous, so a follower can be a little behind (replication lag).</figcaption></figure>
+<p><b>Replication lag problem:</b> you save a profile, then read it from a follower that has not caught up and see old data. Fix: read your own recent writes from the leader (read-your-writes). If the leader fails, a follower is promoted (failover); with async copying the last few writes can be lost.</p>
+<h3>Sharding: splitting data across servers for write scale</h3>
+<figure class="fig"><svg viewBox="0 0 760 190" role="img" aria-label="Sharding: a router picks a shard using hash of user id modulo 3">
+<rect class="c" x="20" y="72" width="110" height="46" rx="8"/><text x="75" y="99" text-anchor="middle">App</text>
+<rect class="k" x="200" y="62" width="190" height="66" rx="8"/><text x="295" y="86" text-anchor="middle">Router</text><text class="s" x="295" y="104" text-anchor="middle">shard = hash(user_id) % 3</text>
+<path class="l" d="M130 95H200"/>
+<rect class="st" x="520" y="10" width="200" height="46" rx="8"/><text x="620" y="31" text-anchor="middle">Shard 1</text><text class="s" x="620" y="46" text-anchor="middle">users A group</text>
+<rect class="st" x="520" y="72" width="200" height="46" rx="8"/><text x="620" y="93" text-anchor="middle">Shard 2</text><text class="s" x="620" y="108" text-anchor="middle">users B group</text>
+<rect class="st" x="520" y="134" width="200" height="46" rx="8"/><text x="620" y="155" text-anchor="middle">Shard 3</text><text class="s" x="620" y="170" text-anchor="middle">users C group</text>
+<path class="l flow" d="M390 85L520 33"/><path class="l flow" d="M390 95H520"/><path class="l flow" d="M390 105L520 157"/>
+</svg></figure>
+<div class="tw"><table>
+<tr><th>Sharding style</th><th>How</th><th>Catch</th></tr>
+<tr><td>Hash</td><td>hash(key) picks the shard</td><td>Even load, but adding a shard moves lots of data (use consistent hashing)</td></tr>
+<tr><td>Range</td><td>A to H on shard 1, I to P on shard 2...</td><td>Good for range queries, but hot shards (for example the newest dates)</td></tr>
+<tr><td>Directory</td><td>A lookup table says where each key lives</td><td>Flexible, but the lookup is a new point of failure</td></tr>
+</table></div>
+<ul>
+<li><b>Shard key choice</b> is the key decision: high cardinality, evenly spread, and used in most queries.</li>
+<li>Cross-shard joins and transactions are hard and slow, so design queries to stay in one shard.</li>
+<li><b>Partitioning</b> splits one big table into parts inside one database (by date, for example). Sharding spreads parts across <b>different servers</b>.</li>
+<li>Other tools: <b>caching</b> (Redis), <b>connection pooling</b>, read replicas, archiving old data.</li>
+</ul>
+
+<h2>7. NoSQL</h2>
+<div class="tw"><table>
+<tr><th>Type</th><th>Stores</th><th>Good for</th><th>Examples</th></tr>
+<tr><td>Key-Value</td><td>key to value</td><td>Cache, sessions, counters, leaderboards</td><td>Redis, DynamoDB</td></tr>
+<tr><td>Document</td><td>JSON-like documents</td><td>Product catalog, user profiles, content</td><td>MongoDB</td></tr>
+<tr><td>Wide-column</td><td>Rows with many flexible columns, partitioned</td><td>Huge write volume, time series, messages</td><td>Cassandra, HBase</td></tr>
+<tr><td>Graph</td><td>Nodes and relationships</td><td>Social network, recommendations, fraud rings</td><td>Neo4j</td></tr>
+</table></div>
+<h3>SQL vs NoSQL</h3>
+<div class="tw"><table>
+<tr><th></th><th>SQL</th><th>NoSQL</th></tr>
+<tr><td>Schema</td><td>Fixed, strict</td><td>Flexible</td></tr>
+<tr><td>Relations and joins</td><td>Strong, built in</td><td>Weak or none (copy data instead)</td></tr>
+<tr><td>Transactions</td><td>Full ACID (usually)</td><td>Often single-record; some support more</td></tr>
+<tr><td>Scaling</td><td>Vertical first, sharding is harder</td><td>Built to scale out</td></tr>
+<tr><td>Consistency</td><td>Strong by default</td><td>Often eventual (tunable), BASE</td></tr>
+<tr><td>Best for</td><td>Money, orders, inventory, reports</td><td>Huge scale, flexible data, fast simple access</td></tr>
+</table></div>
+<ul>
+<li><b>BASE:</b> Basically Available, Soft state, Eventually consistent. The NoSQL counterpart of ACID. See the CAP theorem notes for C vs A.</li>
+<li><b>Document modeling:</b> <b>embed</b> data that is read together and owned by the parent (order with its items). <b>Reference</b> data that is shared or grows without limit (a user with millions of posts).</li>
+<li><b>Cassandra writes are fast</b> because of the LSM tree: write to the commit log and memory table, flush to sorted files (SSTables) later, merge in the background. B-trees update pages in place, so they favor reads; LSM trees favor writes.</li>
+<li><b>Redis</b> keeps data in memory with structures like strings, hashes, lists, sets and sorted sets. It saves to disk with RDB snapshots or an AOF log, and evicts keys by policy (for example LRU) when memory is full.</li>
+</ul>
+<h3>Choosing a database</h3>
+<div class="tw"><table>
+<tr><th>Need</th><th>Pick</th></tr>
+<tr><td>Payments, orders, inventory</td><td>SQL (PostgreSQL, MySQL)</td></tr>
+<tr><td>Cache, session, rate limiter</td><td>Redis</td></tr>
+<tr><td>Product catalog with varied fields</td><td>MongoDB</td></tr>
+<tr><td>Chat messages, IoT events, huge writes</td><td>Cassandra</td></tr>
+<tr><td>Full-text search</td><td>Elasticsearch</td></tr>
+<tr><td>Friends of friends, recommendations</td><td>Graph database</td></tr>
+</table></div>
+
+<h2>8. What to know: a roadmap</h2>
+<div class="tw"><table>
+<tr><th>Level</th><th>Topics</th></tr>
+<tr><td><b>Must know</b></td><td>Keys, joins, GROUP BY and HAVING, subqueries, NULL, ACID, normalization, indexes, SQL vs NoSQL</td></tr>
+<tr><td><b>Good to know</b></td><td>Window functions, CTEs, isolation levels, MVCC, deadlocks, EXPLAIN, pagination, views, stored procedures, triggers</td></tr>
+<tr><td><b>Senior level</b></td><td>Replication and lag, sharding and shard keys, CAP and consistency, LSM vs B-tree, WAL, schema migration, choosing a database, hot partitions, backup and recovery</td></tr>
+</table></div>
+
+<h2>9. Interview questions and answers</h2>
+<h3>Basics</h3>
+<div class="q"><p><b>Q1. SQL vs NoSQL: which do you choose?</b></p><p>SQL when data is structured, relations matter and you need strong transactions (money, orders). NoSQL when you need huge scale, flexible data or very fast simple access. Many systems use both.</p></div>
+<div class="q"><p><b>Q2. Primary key vs unique key?</b></p><p>Primary key: one per table, never NULL, identifies the row. Unique key: many per table, blocks duplicates, usually allows NULL.</p></div>
+<div class="q"><p><b>Q3. Explain ACID.</b></p><p>Atomic (all or nothing), Consistent (rules hold), Isolated (parallel transactions do not interfere), Durable (committed data survives a crash).</p></div>
+<div class="q"><p><b>Q4. What is normalization and when do you denormalize?</b></p><p>Organizing tables to remove repeated data (1NF, 2NF, 3NF). Denormalize when read speed matters more than storage and update simplicity, such as reporting tables.</p></div>
+<div class="q"><p><b>Q5. DELETE vs TRUNCATE vs DROP?</b></p><p>DELETE removes chosen rows, can have WHERE, can be rolled back and fires triggers. TRUNCATE removes all rows quickly and keeps the table. DROP removes the table itself.</p></div>
+<h3>SQL</h3>
+<div class="q"><p><b>Q6. WHERE vs HAVING?</b></p><p>WHERE filters rows before grouping. HAVING filters groups after GROUP BY and can use aggregates like COUNT.</p></div>
+<div class="q"><p><b>Q7. UNION vs UNION ALL?</b></p><p>UNION removes duplicates (slower). UNION ALL keeps everything (faster).</p></div>
+<div class="q"><p><b>Q8. How does NULL behave?</b></p><p><code>= NULL</code> never works; use <code>IS NULL</code>. NULL compared with anything is unknown. <code>COUNT(*)</code> counts all rows, <code>COUNT(col)</code> skips NULLs.</p></div>
+<div class="q"><p><b>Q9. ROW_NUMBER vs RANK vs DENSE_RANK?</b></p><p>With ties on 100, 100, 90: ROW_NUMBER gives 1, 2, 3. RANK gives 1, 1, 3 (skips). DENSE_RANK gives 1, 1, 2 (no gap).</p></div>
+<div class="q"><p><b>Q10. Subquery vs JOIN vs CTE?</b></p><p>Often the same result. JOIN is usually fastest and clear. A CTE makes complex queries readable. A correlated subquery runs once per outer row and can be slow.</p></div>
+<div class="q"><p><b>Q11. Find the Nth highest salary.</b></p><p>Use <code>DENSE_RANK() OVER (ORDER BY salary DESC)</code> and keep rank N, or <code>ORDER BY salary DESC LIMIT 1 OFFSET N-1</code> on distinct salaries. See the queries in section 3.</p></div>
+<h3>Indexing and performance</h3>
+<div class="q"><p><b>Q12. How does an index speed up queries?</b></p><p>It keeps keys sorted in a B+ tree, so a lookup takes O(log N) steps instead of scanning every row. Cost: extra space and slower writes.</p></div>
+<div class="q"><p><b>Q13. Clustered vs non-clustered index?</b></p><p>Clustered: the table data is stored in index order (one per table). Non-clustered: a separate structure with pointers to rows (many allowed).</p></div>
+<div class="q"><p><b>Q14. Composite index and the leftmost prefix rule?</b></p><p>An index on (a, b, c) serves queries that filter on a, or a and b, or a, b and c. It does not serve b alone. Put equality columns first, then range columns.</p></div>
+<div class="q"><p><b>Q15. Why might the database ignore your index?</b></p><p>A function on the column, a leading wildcard, a type mismatch, low selectivity (the optimizer prefers a scan), or outdated statistics.</p></div>
+<div class="q"><p><b>Q16. A query is slow. What do you do?</b></p><p>Run <code>EXPLAIN</code> to see the plan. Look for full scans, missing indexes, and large sorts. Fix with an index or by rewriting the query, select only needed columns, and check for the N+1 pattern.</p></div>
+<div class="q"><p><b>Q17. What is the N+1 problem?</b></p><p>One query loads N parents, then N more queries load each parent's children. Fix it with a JOIN or by loading children in one batch (<code>WHERE id IN (...)</code>).</p></div>
+<div class="q"><p><b>Q18. OFFSET vs keyset pagination?</b></p><p>OFFSET 100000 still reads and drops 100000 rows (slow, and results can shift). Keyset uses <code>WHERE id &gt; last_id ORDER BY id LIMIT 20</code> with an index, which stays fast.</p></div>
+<h3>Transactions</h3>
+<div class="q"><p><b>Q19. Explain isolation levels.</b></p><p>Read Uncommitted, Read Committed, Repeatable Read, Serializable: each one prevents more problems (dirty, non-repeatable, phantom reads) at a cost in speed. See the table in section 5.</p></div>
+<div class="q"><p><b>Q20. What is MVCC?</b></p><p>The database keeps several versions of a row. A reader sees a snapshot, so reads do not block writes and writes do not block reads.</p></div>
+<div class="q"><p><b>Q21. What is a deadlock and how do you avoid it?</b></p><p>Two transactions each hold a lock the other needs. The database aborts one. Avoid it by locking in a consistent order, keeping transactions short, and retrying on failure.</p></div>
+<div class="q"><p><b>Q22. Optimistic vs pessimistic locking?</b></p><p>Pessimistic: lock the row first (<code>SELECT ... FOR UPDATE</code>). Optimistic: no lock; use a version column and update only if the version is unchanged. Optimistic suits few conflicts.</p></div>
+<div class="q"><p><b>Q23. How do you prevent a double booking or double spend?</b></p><p>Use a unique constraint, or an atomic conditional update like <code>UPDATE ... SET balance = balance - 30 WHERE id = 1 AND balance &gt;= 30</code> and check the affected row count.</p></div>
+<div class="q"><p><b>Q24. What is a write-ahead log (WAL)?</b></p><p>The change is written to a sequential log first, then to the data pages. After a crash, the database replays the log, which gives durability and atomicity.</p></div>
+<h3>Scaling</h3>
+<div class="q"><p><b>Q25. Replication vs sharding?</b></p><p>Replication copies the same data to many servers (read scale, safety). Sharding splits different data across servers (write and storage scale). Big systems use both.</p></div>
+<div class="q"><p><b>Q26. How do you choose a shard key?</b></p><p>High cardinality, even distribution, and used in most queries. A bad key (like country or date) creates hot shards.</p></div>
+<div class="q"><p><b>Q27. What is replication lag and how do you handle it?</b></p><p>Followers are slightly behind the leader. For data a user just wrote, read from the leader. Otherwise accept eventual consistency.</p></div>
+<div class="q"><p><b>Q28. A table has 100 million rows and is slow. What do you do?</b></p><p>Check indexes and the query plan, use keyset pagination, partition by date, archive old data, add read replicas and a cache, and only then consider sharding.</p></div>
+<div class="q"><p><b>Q29. What is connection pooling?</b></p><p>Reusing a fixed set of open database connections instead of opening one per request, because connections are expensive and the database can only handle so many.</p></div>
+<h3>NoSQL</h3>
+<div class="q"><p><b>Q30. Why does NoSQL scale better?</b></p><p>It gives up joins and multi-row transactions, so data can be split by key across many servers with little coordination. The price is weaker consistency and more work in the application.</p></div>
+<div class="q"><p><b>Q31. Embed or reference in MongoDB?</b></p><p>Embed data read together with one owner (order and items). Reference data that is shared or unbounded (user and all posts). Documents have a size limit.</p></div>
+<div class="q"><p><b>Q32. How do you handle relations in NoSQL?</b></p><p>Model by your queries: copy (denormalize) the data you need into each document or table, and accept extra work on updates. Or keep ids and join in application code.</p></div>
+<div class="q"><p><b>Q33. Why is Cassandra good at writes?</b></p><p>LSM tree: write to a commit log and an in-memory table, flush to sorted files later, merge in the background. All writes are sequential.</p></div>
+<div class="q"><p><b>Q34. What is eventual consistency?</b></p><p>If no new writes arrive, all copies become equal after some time. Reads in between can be stale. See the CAP and quorum notes.</p></div>
+<div class="q"><p><b>Q35. Pick a database for: payments, chat history, session cache, product search.</b></p><p>Payments: PostgreSQL or MySQL (ACID). Chat history: Cassandra (heavy writes, read by conversation). Session cache: Redis. Product search: Elasticsearch, with the main data in SQL or MongoDB.</p></div>
+
+<h2>10. One-minute answer: SQL or NoSQL?</h2>
+<p class="say"><b>Say this:</b> I start with the data and the queries. If the data is structured, has relations and needs strong transactions, I use SQL, like PostgreSQL, because ACID and joins are built in. If I need huge write volume, flexible schema or very fast key access, I pick a NoSQL type that matches the access pattern: Redis for cache, MongoDB for documents, Cassandra for write-heavy data. I scale reads with replicas and caching, and writes with sharding on a well-chosen key. Many real systems use SQL for the core data and NoSQL beside it.</p>
+</main>
+<script>
+(function(){function $(i){return document.getElementById(i);}
+var leaves={3:[5,10,15],4:[20,25,35],5:[40,50,55],6:[60,70,90]},tm=[];
+function clr(){tm.forEach(clearTimeout);tm=[];for(var i=0;i<7;i++){$('bn'+i).setAttribute('class','b');}$('bl').innerHTML='';}
+function line(t,c){var p=document.createElement('p');p.className=c||'';p.textContent=t;$('bl').appendChild(p);}
+$('bgo').onclick=function(){clr();var key=+$('bk').value,left=key<40,lim=left?20:60,mid=left?1:2,leaf=left?(key<20?3:4):(key<60?5:6),found=leaves[leaf].indexOf(key)>=0;
+var path=[0,mid,leaf],msg=['Root [40]: '+key+(left?' < 40, go left.':' >= 40, go right.'),'Node ['+lim+']: '+key+(key<lim?' < ':' >= ')+lim+(key<lim?', go left.':', go right.'),'Leaf ['+leaves[leaf].join(', ')+']: '+(found?key+' found!':key+' is not here, so it does not exist.')];
+path.forEach(function(n,i){tm.push(setTimeout(function(){$('bn'+n).setAttribute('class',i===2?(found?'st':'bad'):'k');line((i+1)+'. '+msg[i],i===2?(found?'ok':'bad'):'');},i*900));});
+tm.push(setTimeout(function(){line('Index: 3 node reads. Without an index: scan all 12 rows. With millions of rows this is the difference between milliseconds and minutes.','ok');},2700));};
+$('brz').onclick=clr;})();
+(function(){function $(i){return document.getElementById(i);}
+var A=100,B=50,busy=false,seq=0;
+function show(cls){$('ta').textContent='₹ '+A;$('tb').textContent='₹ '+B;var t=A+B;$('ttot').textContent='Total money: ₹ '+t+(t===150?'  ✔ consistent':'  ✘ ₹'+(150-t)+' lost!');$('ra').setAttribute('class',cls);$('rb').setAttribute('class',cls);}
+function say(t,c){var p=document.createElement('p');p.className=c||'';p.textContent=t;$('txlog').appendChild(p);}
+function run(tx,crash){if(busy){return;}busy=true;var my=++seq;A=100;B=50;$('txlog').innerHTML='';show('st');var L=[];
+if(tx){L.push(function(){say('BEGIN TRANSACTION. Changes stay uncommitted until COMMIT.');});}
+L.push(function(){A=70;show('k');say('Step 1: debit A by 30, so A = 70.'+(tx?' (not committed yet)':' (saved at once)'));});
+if(crash){L.push(function(){say('CRASH! The server dies before step 2.','bad');if(tx){A=100;show('st');say('ROLLBACK: the database undoes step 1. A = 100, B = 50. Money is safe.','ok');}else{show('bad');say('No transaction, so nobody undoes step 1. ₹30 has vanished.','bad');}});}
+else{L.push(function(){B=80;show('k');say('Step 2: credit B by 30, so B = 80.');});L.push(function(){show('st');say((tx?'COMMIT: both steps become permanent together. ':'Done. ')+'A = 70, B = 80.','ok');});}
+var i=0;(function next(){if(my!==seq){return;}if(i>=L.length){busy=false;return;}L[i++]();setTimeout(next,1100);})();}
+$('t1').onclick=function(){run(true,false);};$('t2').onclick=function(){run(true,true);};$('t3').onclick=function(){run(false,true);};
+$('t4').onclick=function(){seq++;busy=false;A=100;B=50;$('txlog').innerHTML='';show('st');};})();
+(function(){function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+var re=/(--.*)|\b(SELECT|FROM|WHERE|GROUP|BY|HAVING|ORDER|LIMIT|OFFSET|JOIN|LEFT|ON|AS|AND|OR|NOT|NULL|IS|IN|DISTINCT|CREATE|INDEX|UNION|ALL|OVER|PARTITION|UPDATE|SET)\b|\b(COUNT|MAX|MIN|SUM|AVG|ROW_NUMBER|RANK|DENSE_RANK)\b|\b(\d+)\b/g;
+document.querySelectorAll('pre').forEach(function(pre){pre.innerHTML=esc(pre.textContent).replace(re,function(m,c,k,f,n){var cl=c?'tc':k?'tk':f?'tt':'tn';return '<span class="'+cl+'">'+m+'</span>';});});})();
+</script>
+</body>
+</html>
