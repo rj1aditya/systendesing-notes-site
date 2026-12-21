@@ -1785,7 +1785,13 @@ CREATE INDEX idx_orders_user_date ON orders (user_id, created_at);</pre
         database detects it and kills one. Avoid it by locking rows in the same
         order every time, and by keeping transactions short.
       </p>
-
+      <a
+        href="database_isolation_levels.html"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Detailed notes about sharding
+      </a>
       <h2>6. Scaling a database</h2>
       <h3>Replication: copies for safety and read speed</h3>
       <figure class="fig">

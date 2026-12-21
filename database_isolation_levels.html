@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Database Isolation Levels — Senior Backend Interview Guide</title>
+  <style>
+    /* =========================================
+       DESIGN TOKENS & THEME VARIABLES
+       ========================================= */
+    :root {
+      --bg: #f8fafc;
+      --bg-elevated: #ffffff;
+      --bg-subtle: #f1f5f9;
+      --bg-code: #0f172a;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-faint: #64748b;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --accent-text: #1d4ed8;
+
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #b91c1c;
+
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --success-border: #a7f3d0;
+      --success-text: #047857;
+
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+      --warning-border: #fde68a;
+      --warning-text: #b45309;
+
+      --purple: #7c3aed;
+      --purple-soft: #f5f3ff;
+      --purple-border: #ddd6fe;
+      --purple-text: #6d28d9;
+
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    html.dark {
+      --bg: #020617;
+      --bg-elevated: #0f172a;
+      --bg-subtle: #1e293b;
+      --bg-code: #020617;
+      --text: #f1f5f9;
+      --text-muted: #cbd5e1;
+      --text-faint: #94a3b8;
+      --border: #1e293b;
+      --border-strong: #334155;
+
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-text: #93c5fd;
+
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --danger-border: rgba(239, 68, 68, 0.35);
+      --danger-text: #fca5a5;
+
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --success-border: rgba(16, 185, 129, 0.35);
+      --success-text: #6ee7b7;
+
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.14);
+      --warning-border: rgba(245, 158, 11, 0.35);
+      --warning-text: #fcd34d;
+
+      --purple: #a78bfa;
+      --purple-soft: rgba(139, 92, 246, 0.15);
+      --purple-border: rgba(139, 92, 246, 0.35);
+      --purple-text: #c4b5fd;
+
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+    }
+
+    /* =========================================
+       BASE & RESET
+       ========================================= */
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    code, pre {
+      font-family: var(--font-mono);
+    }
+
+    code {
+      background: var(--bg-subtle);
+      color: var(--accent-text);
+      padding: 0.15em 0.4em;
+      border-radius: 5px;
+      font-size: 0.86em;
+      font-weight: 500;
+    }
+
+    pre {
+      background: var(--bg-code);
+      color: #e2e8f0;
+      padding: 1rem 1.15rem;
+      border-radius: var(--radius-md);
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      border: 1px solid var(--border-strong);
+      margin: 0.75rem 0;
+    }
+
+    pre code {
+      background: none;
+      color: inherit;
+      padding: 0;
+      font-size: inherit;
+    }
+
+    .kw { color: #f472b6; font-weight: 600; }
+    .num { color: #fcd34d; }
+    .cmt { color: #64748b; font-style: italic; }
+    .str { color: #6ee7b7; }
+
+    /* =========================================
+       HEADER & LAYOUT
+       ========================================= */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.25rem;
+      background: color-mix(in srgb, var(--bg-elevated) 85%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb, #7c3aed);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.75rem;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .brand-sub {
+      font-size: 0.75rem;
+      color: var(--text-faint);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.45rem 0.85rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      background: var(--bg-subtle);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+      background: var(--accent);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .layout {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+      display: flex;
+      gap: 2.5rem;
+      align-items: flex-start;
+    }
+
+    /* Sidebar TOC */
+    .sidebar {
+      width: 245px;
+      flex-shrink: 0;
+      position: sticky;
+      top: 88px;
+      max-height: calc(100vh - 110px);
+      overflow-y: auto;
+    }
+
+    .toc-heading {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-faint);
+      margin: 0 0 0.75rem 0.75rem;
+    }
+
+    .toc-nav {
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border);
+    }
+
+    .toc-link {
+      display: block;
+      padding: 0.4rem 0.75rem;
+      margin-left: -1px;
+      border-left: 2px solid transparent;
+      font-size: 0.84rem;
+      color: var(--text-faint);
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .toc-link:hover {
+      color: var(--text);
+    }
+
+    .toc-link.active {
+      color: var(--accent);
+      border-left-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .sidebar-legend {
+      margin-top: 1.5rem;
+      padding: 0.9rem;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.75rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.4rem;
+      color: var(--text-muted);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    /* Main Content */
+    .main {
+      flex: 1;
+      min-width: 0;
+      max-width: 860px;
+    }
+
+    section {
+      scroll-margin-top: 86px;
+      margin-bottom: 3.5rem;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin-bottom: 1rem;
+    }
+
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    h2 {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+
+    h3 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin: 0 0 0.35rem;
+    }
+
+    p {
+      margin: 0 0 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* Hero */
+    .hero {
+      padding-bottom: 2rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 2.75rem;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent-text);
+      border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
+      margin-bottom: 1rem;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.9rem, 4vw, 2.75rem);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      margin: 0 0 0.9rem;
+    }
+
+    .hero-lead {
+      font-size: 1.08rem;
+      color: var(--text-muted);
+      max-width: 720px;
+      margin-bottom: 1.25rem;
+    }
+
+    .hero-question {
+      padding: 1.15rem 1.35rem;
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .bank-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    .bank-chip {
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.35rem 0.7rem;
+      border-radius: 999px;
+      background: var(--bg-subtle);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    /* =========================================
+       INTERACTIVE ANOMALY SIMULATOR
+       ========================================= */
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .tab-btn {
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      background: var(--bg-subtle);
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .sim-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .sim-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.9rem 1.25rem;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sim-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .sim-body {
+      padding: 1.25rem;
+    }
+
+    .timeline-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin: 1rem 0;
+    }
+
+    .tx-col {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .tx-head {
+      padding: 0.55rem 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .tx-t1 .tx-head { background: var(--accent-soft); color: var(--accent-text); }
+    .tx-t2 .tx-head { background: var(--purple-soft); color: var(--purple-text); }
+
+    .tx-steps {
+      padding: 0.75rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      min-height: 150px;
+    }
+
+    .tx-event {
+      padding: 0.55rem 0.75rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.45;
+      opacity: 0.25;
+      transform: translateY(4px);
+      transition: all 0.28s ease;
+    }
+
+    .tx-event.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .tx-event.current {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+    }
+
+    .tx-event.bad {
+      background: var(--danger-soft);
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .tx-event.warn {
+      background: var(--warning-soft);
+      border-color: var(--warning-border);
+      color: var(--warning-text);
+    }
+
+    .db-state-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-md);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+    }
+
+    .example-callout {
+      margin-top: 1rem;
+      padding: 0.9rem 1.05rem;
+      border-radius: var(--radius-md);
+      background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+      font-size: 0.86rem;
+    }
+
+    .example-callout strong {
+      color: inherit;
+    }
+
+    /* =========================================
+       CARDS & GRIDS
+       ========================================= */
+    .cards-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1rem;
+    }
+
+    .card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.65rem;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      white-space: nowrap;
+    }
+
+    .badge-danger { background: var(--danger-soft); color: var(--danger-text); border: 1px solid var(--danger-border); }
+    .badge-success { background: var(--success-soft); color: var(--success-text); border: 1px solid var(--success-border); }
+    .badge-warning { background: var(--warning-soft); color: var(--warning-text); border: 1px solid var(--warning-border); }
+    .badge-accent { background: var(--accent-soft); color: var(--accent-text); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); }
+    .badge-purple { background: var(--purple-soft); color: var(--purple-text); border: 1px solid var(--purple-border); }
+
+    .mini-box {
+      margin-top: 0.75rem;
+      padding: 0.7rem 0.85rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-subtle);
+      border: 1px solid var(--border);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* =========================================
+       COMPARISON MATRIX TABLE
+       ========================================= */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--bg-elevated);
+      box-shadow: var(--shadow-sm);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 0.8rem 1rem;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-faint);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: var(--bg-subtle); }
+
+    /* =========================================
+       TRADING FLOW DIAGRAM
+       ========================================= */
+    .flow-steps {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 0.5rem;
+      margin: 1rem 0 1.25rem;
+    }
+
+    .flow-step {
+      position: relative;
+      padding: 0.75rem 0.6rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      text-align: center;
+      font-size: 0.76rem;
+      font-weight: 600;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .flow-step span {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+    }
+
+    /* =========================================
+       INTERVIEW TIP CALLOUT
+       ========================================= */
+    .interview-tip {
+      background: linear-gradient(135deg, var(--accent-soft), var(--purple-soft));
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .interview-tip-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .interview-answer {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.15rem;
+      font-size: 0.94rem;
+      color: var(--text);
+      line-height: 1.65;
+    }
+
+    /* Senior Notes */
+    .notes-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .note-card {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      border-left: 4px solid var(--border-strong);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .note-card.oracle { border-left-color: #ea580c; }
+    .note-card.mvcc { border-left-color: #2563eb; }
+    .note-card.engines { border-left-color: #059669; }
+    .note-card.locking { border-left-color: #d97706; }
+    .note-card.retry { border-left-color: #7c3aed; }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .sidebar { display: none; }
+      .flow-steps { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    @media (max-width: 680px) {
+      .timeline-grid { grid-template-columns: 1fr; }
+      .cards-grid-2 { grid-template-columns: 1fr; }
+      .flow-steps { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">TXN</div>
+      <div style="min-width:0;">
+        <div class="brand-title">Database Isolation Levels</div>
+        <div class="brand-sub">10+ Yrs C++ Backend • Oracle / Fintech / Trading</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="themeToggle" type="button" class="btn" aria-label="Toggle Dark or Light Theme">
+        <span id="themeIcon">🌙</span>
+        <span id="themeLabel">Dark</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Sticky Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="toc-heading">On This Page</div>
+      <nav class="toc-nav" id="tocNav">
+        <a href="#hero" class="toc-link active">Overview & Bank Analogy</a>
+        <a href="#anomalies" class="toc-link">1. Interactive Anomaly Simulator</a>
+        <a href="#levels" class="toc-link">2. The 4 ANSI Isolation Levels</a>
+        <a href="#matrix" class="toc-link">3. Comparison Matrix</a>
+        <a href="#trading-flow" class="toc-link">4. Real Trading Backend Flow</a>
+        <a href="#interview-tip" class="toc-link">5. Interview Tip & Answer</a>
+        <a href="#senior-notes" class="toc-link">6. Senior Backend & Oracle Notes</a>
+      </nav>
+
+      <div class="sidebar-legend">
+        <div style="font-weight:700; color:var(--text);">Badge Legend</div>
+        <div class="legend-item"><span class="dot" style="background:var(--danger);"></span> Allowed (Anomaly can happen)</div>
+        <div class="legend-item"><span class="dot" style="background:var(--success);"></span> Prevented (Safe)</div>
+        <div class="legend-item"><span class="dot" style="background:var(--accent);"></span> Oracle Default</div>
+      </div>
+    </aside>
+
+    <!-- Main Study Guide Content -->
+    <main class="main">
+
+      <!-- Hero Section -->
+      <section id="hero" class="hero">
+        <div class="pill">● Senior Backend Interview Guide</div>
+        <h1>Database Isolation Levels</h1>
+        <p class="hero-lead">
+          Think of a database like an <strong>ATM or Bank</strong>. Thousands of customers run concurrent transactions every second. Isolation levels control how much chaos is prevented without grinding throughput to a halt.
+        </p>
+        <div class="hero-question">
+          “How much should one transaction be allowed to see while another transaction is still running?”
+        </div>
+        <div class="bank-strip">
+          <span class="bank-chip">Withdraw money</span>
+          <span class="bank-chip">Deposit money</span>
+          <span class="bank-chip">Check balance</span>
+          <span class="bank-chip">Transfer money</span>
+        </div>
+      </section>
+
+      <!-- 1. Interactive Anomaly Simulator -->
+      <section id="anomalies">
+        <div class="section-header">
+          <span class="step-num">1</span>
+          <h2>Interactive Anomaly Simulator</h2>
+        </div>
+        <p>Select an anomaly and step through the <strong>T1 vs. T2</strong> timeline to see exactly how inconsistent reads happen in concurrent systems.</p>
+
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab-btn active" data-sim="dirty">Dirty Read</button>
+          <button type="button" class="tab-btn" data-sim="nonrepeatable">Non-Repeatable Read</button>
+          <button type="button" class="tab-btn" data-sim="phantom">Phantom Read</button>
+        </div>
+
+        <div class="sim-card">
+          <div class="sim-toolbar">
+            <div class="sim-meta">
+              <span id="simTitle" style="font-weight:800;">Dirty Read</span>
+              <span id="simStepBadge" class="badge badge-accent">Step 0 / 4</span>
+            </div>
+            <div style="display:flex; gap:0.5rem;">
+              <button id="simResetBtn" type="button" class="btn">Reset</button>
+              <button id="simNextBtn" type="button" class="btn btn-primary">Next Step →</button>
+            </div>
+          </div>
+
+          <div class="sim-body">
+            <p id="simSetup" style="font-size:0.88rem; margin-bottom:0.75rem;"></p>
+
+            <div class="db-state-bar">
+              <span><strong>Committed DB State:</strong> <span id="simDbState"></span></span>
+              <span id="simStatusTag" class="badge badge-success">Consistent</span>
+            </div>
+
+            <div class="timeline-grid">
+              <div class="tx-col tx-t1">
+                <div class="tx-head">
+                  <span>Transaction 1 (T1)</span>
+                  <span style="opacity:0.75;">Writer / Reader</span>
+                </div>
+                <div class="tx-steps" id="simT1Steps"></div>
+              </div>
+              <div class="tx-col tx-t2">
+                <div class="tx-head">
+                  <span>Transaction 2 (T2)</span>
+                  <span style="opacity:0.75;">Concurrent Txn</span>
+                </div>
+                <div class="tx-steps" id="simT2Steps"></div>
+              </div>
+            </div>
+
+            <div class="example-callout" id="simExample"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. The 4 ANSI SQL Isolation Levels -->
+      <section id="levels">
+        <div class="section-header">
+          <span class="step-num">2</span>
+          <h2>The 4 ANSI SQL Isolation Levels</h2>
+        </div>
+        <p>Each level trades concurrency (speed) for stricter consistency guarantees.</p>
+
+        <div class="cards-grid-2">
+          <!-- Read Uncommitted -->
+          <div class="card">
+            <div class="card-top">
+              <h3>1. Read Uncommitted</h3>
+              <span class="badge badge-danger">Unsafe</span>
+            </div>
+            <p style="font-size:0.88rem;"><em>“I don't care if data is committed or not.”</em> Allows Dirty Reads, Non-Repeatable Reads, and Phantom Reads.</p>
+            <div class="mini-box">
+              <strong>Real Use:</strong> Very fast, very unsafe. Almost no banking or trading software uses this level.
+            </div>
+          </div>
+
+          <!-- Read Committed -->
+          <div class="card" style="border-color: var(--accent);">
+            <div class="card-top">
+              <h3>2. Read Committed</h3>
+              <span class="badge badge-accent">Oracle Default</span>
+            </div>
+            <p style="font-size:0.88rem;">Each query sees <strong>only committed data</strong> as of the start of that statement. Dirty Reads are prevented.</p>
+            <div class="mini-box">
+              <strong>Real Example:</strong> Checking your bank balance while salary is being credited. You see the old balance until the salary transaction commits.
+            </div>
+          </div>
+
+          <!-- Repeatable Read -->
+          <div class="card">
+            <div class="card-top">
+              <h3>3. Repeatable Read</h3>
+              <span class="badge badge-warning">Row Snapshot</span>
+            </div>
+            <p style="font-size:0.88rem;">Once a transaction reads a row, repeated reads within that same transaction always return the same value.</p>
+            <div class="mini-box">
+              <strong>Real Example:</strong> Insurance claim verification (₹1,20,000). Nobody can modify the claim mid-verification so the approver sees consistent data.
+            </div>
+          </div>
+
+          <!-- Serializable -->
+          <div class="card">
+            <div class="card-top">
+              <h3>4. Serializable</h3>
+              <span class="badge badge-purple">Strictest</span>
+            </div>
+            <p style="font-size:0.88rem;">Database behaves as if transactions executed <strong>one after another</strong> (T1 → T2 → T3). Prevents all three anomalies.</p>
+            <div class="mini-box">
+              <strong>Stock Exchange Example:</strong> Only <strong>100 shares</strong> remain. Two traders buy 100 shares simultaneously. Without Serializable, both could read 100 available and sell 200 shares. Serializable forces one to wait or retry.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Comparison Matrix Table -->
+      <section id="matrix">
+        <div class="section-header">
+          <span class="step-num">3</span>
+          <h2>Isolation Level Comparison Matrix</h2>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Isolation Level</th>
+                <th>Dirty Read</th>
+                <th>Non-Repeatable Read</th>
+                <th>Phantom Read</th>
+                <th>Real-World Use</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Read Uncommitted</strong></td>
+                <td><span class="badge badge-danger">Allowed</span></td>
+                <td><span class="badge badge-danger">Allowed</span></td>
+                <td><span class="badge badge-danger">Allowed</span></td>
+                <td style="color:var(--text-muted);">Rarely used (approximate analytics)</td>
+              </tr>
+              <tr>
+                <td><strong>Read Committed</strong> <span class="badge badge-accent" style="margin-left:0.35rem;">Default</span></td>
+                <td><span class="badge badge-success">Prevented</span></td>
+                <td><span class="badge badge-danger">Allowed</span></td>
+                <td><span class="badge badge-danger">Allowed</span></td>
+                <td style="color:var(--text-muted);">Oracle default, standard OLTP systems</td>
+              </tr>
+              <tr>
+                <td><strong>Repeatable Read</strong></td>
+                <td><span class="badge badge-success">Prevented</span></td>
+                <td><span class="badge badge-success">Prevented</span></td>
+                <td><span class="badge badge-danger">Allowed*</span></td>
+                <td style="color:var(--text-muted);">Long business transactions, reporting</td>
+              </tr>
+              <tr>
+                <td><strong>Serializable</strong></td>
+                <td><span class="badge badge-success">Prevented</span></td>
+                <td><span class="badge badge-success">Prevented</span></td>
+                <td><span class="badge badge-success">Prevented</span></td>
+                <td style="color:var(--text-muted);">Banking, trading, inventory reservation</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:0.78rem; margin-top:0.5rem; color:var(--text-faint);">
+          *Per the ANSI SQL standard. Note that MySQL InnoDB and PostgreSQL prevent phantom reads in their REPEATABLE READ implementations (see Senior Notes below).
+        </p>
+      </section>
+
+      <!-- 4. Inside a Real Trading Backend -->
+      <section id="trading-flow">
+        <div class="section-header">
+          <span class="step-num">4</span>
+          <h2>Inside a Real Trading Backend</h2>
+        </div>
+        <p>When a user places an order inside a single transaction:</p>
+
+        <div class="flow-steps">
+          <div class="flow-step"><span>STEP 1</span>Read account balance</div>
+          <div class="flow-step"><span>STEP 2</span>Read available shares</div>
+          <div class="flow-step"><span>STEP 3</span>Deduct balance</div>
+          <div class="flow-step"><span>STEP 4</span>Reserve shares</div>
+          <div class="flow-step"><span>STEP 5</span>Insert order</div>
+          <div class="flow-step" style="border-color:var(--success); background:var(--success-soft);"><span>STEP 6</span>COMMIT</div>
+        </div>
+
+        <div class="cards-grid-2">
+          <div class="card">
+            <h3 style="color:var(--accent-text);">Under READ COMMITTED</h3>
+            <p style="font-size:0.88rem; margin:0;">
+              A second concurrent user won't see uncommitted changes, <strong>but</strong> separate queries inside their transaction can see different committed values as other trades commit—potentially leading to overselling unless guarded by explicit row locks (<code>FOR UPDATE</code>) or atomic conditional updates.
+            </p>
+          </div>
+          <div class="card">
+            <h3 style="color:var(--purple-text);">Under SERIALIZABLE</h3>
+            <p style="font-size:0.88rem; margin:0;">
+              The database guarantees the second transaction cannot create an inconsistent state. It either <strong>waits</strong> (lock-based) or fails with a serialization error (snapshot-based, e.g., Oracle <code>ORA-08177</code>) and must be <strong>retried</strong> by the application.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Interview Tip Callout Box -->
+      <section id="interview-tip">
+        <div class="interview-tip">
+          <div class="interview-tip-head">
+            <div>
+              <div style="font-size:0.74rem; font-weight:800; text-transform:uppercase; letter-spacing:0.06em; color:var(--accent-text);">Common Interview Question</div>
+              <h2 style="font-size:1.3rem; margin-top:0.2rem;">“Why don't banks always use SERIALIZABLE?”</h2>
+            </div>
+            <button id="copyAnswerBtn" type="button" class="btn btn-primary">Copy Model Answer</button>
+          </div>
+          <div id="interviewAnswerText" class="interview-answer">
+            Because <code>SERIALIZABLE</code> provides the strongest consistency but reduces concurrency and throughput due to additional locking, serialization overhead, or transaction aborts/retries. Most OLTP systems—including Oracle by default—use <code>READ COMMITTED</code> because it offers a strong balance between correctness and performance. Critical operations (like funds transfer, order matching, or inventory reservation) use stronger isolation or explicit row locks (<code>SELECT ... FOR UPDATE</code>) only where necessary.
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Additional Senior Backend / Oracle / Fintech Notes -->
+      <section id="senior-notes">
+        <div class="section-header">
+          <span class="step-num">6</span>
+          <h2>Senior Backend, Oracle & Fintech Notes</h2>
+        </div>
+        <p>High-signal details interviewers at Oracle, Goldman Sachs, JPMorgan, and HFT/fintech firms love to probe.</p>
+
+        <div class="notes-stack">
+          <div class="note-card oracle">
+            <h3>1. Oracle-Specific Isolation Nuance</h3>
+            <p style="font-size:0.9rem; margin:0;">
+              Oracle does <strong>not</strong> implement <code>READ UNCOMMITTED</code> or a separate <code>REPEATABLE READ</code> level. It supports three levels:
+              <strong><code>READ COMMITTED</code></strong> (default, statement-level consistency),
+              <strong><code>SERIALIZABLE</code></strong> (transaction-level snapshot; raises <code>ORA-08177: can't serialize access for this transaction</code> on write conflicts), and
+              <strong><code>READ ONLY</code></strong> (consistent point-in-time snapshot across multiple queries for reporting).
+            </p>
+          </div>
+
+          <div class="note-card mvcc">
+            <h3>2. MVCC (Multi-Version Concurrency Control)</h3>
+            <p style="font-size:0.9rem; margin:0;">
+              In Oracle, <strong>readers do not block writers, and writers do not block readers</strong>. Every transaction gets a <strong>SCN (System Change Number)</strong>. When a row is modified, Oracle stores the previous version in <strong>Undo Segments</strong>. Concurrent readers reconstruct the consistent image as of their query/transaction SCN from undo—avoiding shared read locks altogether.
+            </p>
+          </div>
+
+          <div class="note-card engines">
+            <h3>3. MySQL InnoDB vs. PostgreSQL Differences</h3>
+            <p style="font-size:0.9rem; margin:0;">
+              <strong>MySQL InnoDB:</strong> Default is <code>REPEATABLE READ</code>, which prevents phantom reads on standard range queries using <strong>Next-Key Locks</strong> (Gap Lock + Record Lock).<br />
+              <strong>PostgreSQL:</strong> Default is <code>READ COMMITTED</code>. Its <code>REPEATABLE READ</code> uses <strong>Snapshot Isolation</strong> (which prevents phantom reads too), while true <code>SERIALIZABLE</code> uses <strong>SSI (Serializable Snapshot Isolation)</strong>.
+            </p>
+          </div>
+
+          <div class="note-card locking">
+            <h3>4. Write Skew & Explicit Locking in Fintech</h3>
+            <p style="font-size:0.9rem; margin:0;">
+              Even Snapshot Isolation can suffer from <strong>Write Skew</strong> (two transactions read overlapping data, make disjoint writes, and violate an invariant together—e.g., both withdraw from separate linked accounts leaving total balance negative). In fintech/trading, defend critical paths with:
+            </p>
+            <pre><code><span class="cmt">-- Pessimistic row lock (fail fast instead of stalling event loop)</span>
+<span class="kw">SELECT</span> balance <span class="kw">FROM</span> accounts <span class="kw">WHERE</span> id = <span class="num">1</span> <span class="kw">FOR UPDATE NOWAIT</span>;
+
+<span class="cmt">-- Optimistic locking with version column</span>
+<span class="kw">UPDATE</span> accounts
+<span class="kw">SET</span> balance = balance - <span class="num">5000</span>, version = version + <span class="num">1</span>
+<span class="kw">WHERE</span> id = <span class="num">1</span> <span class="kw">AND</span> version = :expected_version;</code></pre>
+          </div>
+
+          <div class="note-card retry">
+            <h3>5. C++ Backend Retry Strategy</h3>
+            <p style="font-size:0.9rem; margin:0;">
+              Whenever you use <code>SERIALIZABLE</code> or optimistic locking in a C++ backend, you <strong>must</strong> handle transient serialization conflicts by wrapping the transaction in a <strong>bounded retry loop with exponential backoff + jitter</strong> for error codes like Oracle <code>ORA-08177</code> or PostgreSQL <code>40001</code>. Make sure any side effects (Kafka publish, HTTP call) happen <em>after</em> commit or via the Outbox pattern.
+            </p>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    /* =========================================
+       DARK / LIGHT THEME TOGGLE
+       ========================================= */
+    const htmlEl = document.documentElement;
+    const themeToggle = document.getElementById('themeToggle');
+    const themeIcon = document.getElementById('themeIcon');
+    const themeLabel = document.getElementById('themeLabel');
+
+    function setTheme(mode) {
+      if (mode === 'dark') {
+        htmlEl.classList.add('dark');
+        themeIcon.textContent = '☀️';
+        themeLabel.textContent = 'Light';
+      } else {
+        htmlEl.classList.remove('dark');
+        themeIcon.textContent = '🌙';
+        themeLabel.textContent = 'Dark';
+      }
+      localStorage.setItem('iso-theme', mode);
+    }
+
+    const initialTheme = localStorage.getItem('iso-theme') ||
+      (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    setTheme(initialTheme);
+
+    themeToggle.addEventListener('click', () => {
+      setTheme(htmlEl.classList.contains('dark') ? 'light' : 'dark');
+    });
+
+    /* =========================================
+       INTERACTIVE ANOMALY SIMULATOR
+       ========================================= */
+    const simData = {
+      dirty: {
+        title: 'Dirty Read',
+        setup: 'Account A starts with Balance = ₹10,000. T1 updates the balance without committing while T2 reads it.',
+        initialDb: 'Balance = ₹10,000',
+        example: '<strong>Real Product Example (Amazon Payment Service):</strong> Customer pays ₹50,000. Service updates balance, gateway crashes, and transaction rolls back. If another service read that uncommitted balance, the customer might receive "Payment Successful" even though payment failed.',
+        steps: [
+          { col: 't1', text: 'READ balance → ₹10,000', db: 'Balance = ₹10,000', status: ['Consistent', 'badge-success'], cls: '' },
+          { col: 't1', text: 'UPDATE accounts SET balance = 5000\n(NOT committed yet)', db: 'Balance = ₹10,000 (Uncommitted: ₹5,000)', status: ['Dirty State', 'badge-warning'], cls: 'warn' },
+          { col: 't2', text: 'SELECT balance → Reads ₹5,000 (!)\n(Saw uncommitted rough draft)', db: 'Balance = ₹10,000 (Uncommitted: ₹5,000)', status: ['Dirty Read!', 'badge-danger'], cls: 'bad' },
+          { col: 't1', text: 'ROLLBACK;\n₹5,000 never officially existed.', db: 'Balance = ₹10,000 (T2 holds stale ₹5,000)', status: ['Anomaly Occurred', 'badge-danger'], cls: 'bad' }
+        ]
+      },
+      nonrepeatable: {
+        title: 'Non-Repeatable Read',
+        setup: 'Product table has iPhone Price = ₹90,000. T1 reads the same row twice while T2 modifies and commits in between.',
+        initialDb: 'iPhone Price = ₹90,000',
+        example: '<strong>Real Product Example (Monthly Financial Report):</strong> Beginning of report reads Revenue = ₹20 Crore. Halfway through, Finance updates and commits. End of report reads Revenue = ₹21 Crore — same report, conflicting numbers.',
+        steps: [
+          { col: 't1', text: 'SELECT price FROM products\nWHERE item = \'iPhone\' → ₹90,000', db: 'iPhone Price = ₹90,000', status: ['Consistent', 'badge-success'], cls: '' },
+          { col: 't2', text: 'UPDATE products SET price = 85000\nWHERE item = \'iPhone\';\nCOMMIT;', db: 'iPhone Price = ₹85,000 (Committed)', status: ['Row Updated', 'badge-warning'], cls: 'warn' },
+          { col: 't1', text: 'SELECT price FROM products\nWHERE item = \'iPhone\' → ₹85,000 (!)', db: 'iPhone Price = ₹85,000', status: ['Non-Repeatable Read!', 'badge-danger'], cls: 'bad' },
+          { col: 't1', text: 'Same row, two different values:\n₹90,000 → ₹85,000 inside one txn.', db: 'iPhone Price = ₹85,000', status: ['Anomaly Occurred', 'badge-danger'], cls: 'bad' }
+        ]
+      },
+      phantom: {
+        title: 'Phantom Read',
+        setup: 'Employees earning > ₹100,000 are initially {A, B, C}. Nobody updates existing rows, but T2 inserts a new matching row D.',
+        initialDb: 'Matching Rows = {A, B, C}',
+        example: '<strong>Real Product Example (Food Delivery Dashboard):</strong> Restaurant manager checks Pending Orders → sees 5. While verifying, a new order arrives and commits. Re-running the same query shows 6 — a "ghost" row appeared.',
+        steps: [
+          { col: 't1', text: 'SELECT * FROM employee\nWHERE salary > 100000;\n→ Returns {A, B, C}', db: 'Matching Rows = {A, B, C}', status: ['Consistent', 'badge-success'], cls: '' },
+          { col: 't2', text: 'INSERT INTO employee (name, salary)\nVALUES (\'D\', 120000);\nCOMMIT;', db: 'Matching Rows = {A, B, C, D}', status: ['New Row Inserted', 'badge-warning'], cls: 'warn' },
+          { col: 't1', text: 'SELECT * FROM employee\nWHERE salary > 100000;\n→ Returns {A, B, C, D} (!)', db: 'Matching Rows = {A, B, C, D}', status: ['Phantom Read!', 'badge-danger'], cls: 'bad' },
+          { col: 't1', text: 'Existing rows untouched,\nbut a brand-new row D appeared.', db: 'Matching Rows = {A, B, C, D}', status: ['Anomaly Occurred', 'badge-danger'], cls: 'bad' }
+        ]
+      }
+    };
+
+    let currentSim = 'dirty';
+    let currentStep = 0;
+
+    const simTitle = document.getElementById('simTitle');
+    const simStepBadge = document.getElementById('simStepBadge');
+    const simSetup = document.getElementById('simSetup');
+    const simDbState = document.getElementById('simDbState');
+    const simStatusTag = document.getElementById('simStatusTag');
+    const simT1Steps = document.getElementById('simT1Steps');
+    const simT2Steps = document.getElementById('simT2Steps');
+    const simExample = document.getElementById('simExample');
+    const simNextBtn = document.getElementById('simNextBtn');
+    const simResetBtn = document.getElementById('simResetBtn');
+
+    function renderSim() {
+      const data = simData[currentSim];
+      simTitle.textContent = data.title;
+      simSetup.textContent = data.setup;
+      simExample.innerHTML = data.example;
+      simStepBadge.textContent = `Step ${currentStep} / ${data.steps.length}`;
+
+      if (currentStep === 0) {
+        simDbState.textContent = data.initialDb;
+        simStatusTag.textContent = 'Consistent';
+        simStatusTag.className = 'badge badge-success';
+      } else {
+        const s = data.steps[currentStep - 1];
+        simDbState.textContent = s.db;
+        simStatusTag.textContent = s.status[0];
+        simStatusTag.className = 'badge ' + s.status[1];
+      }
+
+      simT1Steps.innerHTML = '';
+      simT2Steps.innerHTML = '';
+
+      data.steps.forEach((step, idx) => {
+        const el = document.createElement('div');
+        el.className = 'tx-event';
+        if (idx < currentStep) el.classList.add('visible');
+        if (idx === currentStep - 1) {
+          el.classList.add('current');
+          if (step.cls) el.classList.add(step.cls);
+        } else if (idx < currentStep && step.cls) {
+          el.classList.add(step.cls);
+        }
+        el.textContent = `${idx + 1}. ${step.text}`;
+        (step.col === 't1' ? simT1Steps : simT2Steps).appendChild(el);
+      });
+
+      simNextBtn.disabled = currentStep >= data.steps.length;
+    }
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentSim = btn.getAttribute('data-sim');
+        currentStep = 0;
+        renderSim();
+      });
+    });
+
+    simNextBtn.addEventListener('click', () => {
+      if (currentStep < simData[currentSim].steps.length) {
+        currentStep++;
+        renderSim();
+      }
+    });
+
+    simResetBtn.addEventListener('click', () => {
+      currentStep = 0;
+      renderSim();
+    });
+
+    // Initialize simulator on step 1 for immediate clarity
+    currentStep = 1;
+    renderSim();
+
+    /* =========================================
+       ONE-CLICK COPY FOR INTERVIEW ANSWER
+       ========================================= */
+    const copyAnswerBtn = document.getElementById('copyAnswerBtn');
+    const interviewAnswerText = document.getElementById('interviewAnswerText');
+
+    copyAnswerBtn.addEventListener('click', () => {
+      const textarea = document.createElement('textarea');
+      textarea.value = interviewAnswerText.innerText.trim();
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        copyAnswerBtn.textContent = 'Copied!';
+        setTimeout(() => { copyAnswerBtn.textContent = 'Copy Model Answer'; }, 1800);
+      } catch (err) {
+        copyAnswerBtn.textContent = 'Press Ctrl+C';
+      }
+      document.body.removeChild(textarea);
+    });
+
+    /* =========================================
+       SCROLL SPY FOR SIDEBAR TOC
+       ========================================= */
+    const sections = document.querySelectorAll('main section[id]');
+    const tocLinks = document.querySelectorAll('.toc-link');
+
+    window.addEventListener('scroll', () => {
+      let activeId = 'hero';
+      sections.forEach(sec => {
+        if (sec.getBoundingClientRect().top <= 140) {
+          activeId = sec.getAttribute('id');
+        }
+      });
+      tocLinks.forEach(link => {
+        link.classList.toggle('active', link.getAttribute('href') === `#${activeId}`);
+      });
+    }, { passive: true });
+  </script>
+</body>
+</html>
