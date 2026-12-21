@@ -56,6 +56,193 @@ svg .fut{stroke-dasharray:4 3}
 <p class="sub">Topics to know · SQL · Indexes · Transactions · Scaling · NoSQL · Interview questions</p>
 <p class="lead">A database stores data so you can find it fast, change it safely, and not lose it. Interviews check three things: <b>(1)</b> can you write SQL, <b>(2)</b> do you understand how a database works inside (indexes, transactions), and <b>(3)</b> can you choose and scale the right database. This page covers all three with diagrams and two animations.</p>
 
+<h2>My Notes (organized)</h2>
+<p>Your own notes, grouped by topic and cleaned up. Click a title to open it. A few points were corrected; they are listed in the last box.</p>
+<style>details.note{border:1px solid #7c3aed;border-left-width:6px;border-radius:10px;padding:.4rem .9rem;margin:.7rem 0;background:#7c3aed12}details.note>summary{cursor:pointer;font-weight:700;font-size:1.05rem;padding:.4rem 0}details.sub{border:1px solid #6b728066;border-radius:8px;padding:.2rem .8rem;margin:.6rem 0}details.sub>summary{cursor:pointer;font-weight:600;padding:.3rem 0}details.sub[open]>summary{margin-bottom:.4rem}</style>
+<details class='note'><summary>My Notes (click to open)</summary>
+
+<details class='sub'><summary>A. SQL vs NoSQL</summary>
+<div class='tw'><table><tr><th></th><th>SQL (relational)</th><th>NoSQL (non-relational)</th></tr><tr><td>Examples</td><td>MySQL, PostgreSQL, Oracle, SQL Server, MariaDB</td><td>MongoDB, CouchDB, Redis, DynamoDB, Cassandra, HBase, Neo4j</td></tr><tr><td>Data</td><td>Structured: tables, rows, columns</td><td>Unstructured or flexible</td></tr><tr><td>Schema</td><td>Fixed</td><td>Flexible, can change often</td></tr><tr><td>Consistency</td><td>Strong ACID</td><td>Tunable, often eventual</td></tr><tr><td>Joins</td><td>Complex joins supported</td><td>Generally not supported</td></tr><tr><td>Data layout</td><td>Normalized</td><td>Denormalized</td></tr><tr><td>Scaling</td><td>Vertical (scale up: a bigger machine)</td><td>Horizontal (scale out: more machines)</td></tr><tr><td>Strength</td><td>Complex queries and consistency</td><td>High read and write throughput</td></tr><tr><td>Use cases</td><td>Banking, e-commerce orders, financial systems, ERP</td><td>Real-time analytics, caching, social networks, product catalogs, IoT, big data</td></tr></table></div>
+<p><b>Choose SQL when:</b> data is structured, you need relations, complex queries, and high consistency.</p>
+<p><b>Choose NoSQL when:</b> the schema changes often, you need high write throughput and distributed scaling, query patterns are predictable, or the workload is big analytics.</p>
+<p><b>Why go beyond relational databases:</b> your app needs super-low latency; your data is unstructured or not relational; you only serialize and deserialize data (JSON, XML, YAML); or you must store a massive amount of data. Join operations are generally not supported in NoSQL.</p>
+</details>
+
+<details class='sub'><summary>B. NoSQL types, with data examples</summary>
+<div class='tw'><table><tr><th>Type</th><th>Examples</th><th>Best for</th></tr><tr><td>Key-Value</td><td>Redis, DynamoDB</td><td>Cache, sessions, ultra-fast lookups by key</td></tr><tr><td>Document</td><td>MongoDB, CouchDB</td><td>Flexible JSON records: user profiles, catalogs</td></tr><tr><td>Wide-column</td><td>Cassandra, HBase</td><td>Huge write volume, time series, logs</td></tr><tr><td>Graph</td><td>Neo4j, Amazon Neptune, ArangoDB</td><td>Relationships: social network, recommendations, fraud</td></tr></table></div>
+<pre>// Key-Value: a big dictionary
+{ 'user:123': 'Aditya', 'cart:456': ['itemA', 'itemB'], 'session:789': 'active' }
+
+// Document: a JSON object with nested data
+{ 'id': 123, 'name': 'Aditya',
+  'orders': [ { 'orderId': 1, 'item': 'Laptop', 'price': 1200 },
+              { 'orderId': 2, 'item': 'Mouse', 'price': 25 } ] }
+
+// Graph: nodes and relationships
+(User Aditya) -[LIKES]-> (Product Laptop)
+(User Aditya) -[FRIEND]-> (User Priya)
+(User Aditya) -[PURCHASED]-> (Order 456)</pre>
+<p>Graph example question: find all friends of Aditya who bought a laptop.</p>
+<p><b>Key-Value vs Document (the core difference):</b></p>
+<div class='tw'><table><tr><th></th><th>Key-Value (Redis)</th><th>Document (MongoDB)</th></tr><tr><td>The value is</td><td>An opaque blob. The database does not know what is inside.</td><td>A structure the database understands (fields)</td></tr><tr><td>You can</td><td>GET user:101 (you must know the key)</td><td>Find all users where city = Bhopal, or age &gt; 30</td></tr><tr><td>Indexes on fields</td><td>No</td><td>Yes</td></tr><tr><td>Speed</td><td>Hash lookup, almost O(1), extremely fast</td><td>A bit slower (parse, index, query), but much more flexible</td></tr><tr><td>Typical use</td><td>Session by session ID, cache</td><td>User profiles, product catalog, orders</td></tr></table></div>
+<p><b>Locker analogy:</b> a key-value database only knows Locker 101 holds a bag, and it cannot find all blue shirts without opening every bag. A document database keeps an inventory of what is inside each bag, so it can answer find all bags with a blue shirt directly.</p>
+<p class='say'><b>30-second answer:</b> A key-value database treats the value as an opaque object and mainly supports lookup by key, which suits caching and sessions. A document database understands the structure of JSON or BSON documents, so it can query, index and filter on individual fields, which suits user profiles, product catalogs and orders.</p>
+<p><b>Why NoSQL often has lower latency:</b> it scales out so queries run in parallel; there are no joins or rigid schema; many systems choose speed and availability over strict consistency (BASE); key-value stores like Redis answer in microseconds. <b>But</b> it depends on the workload: modern SQL can also be fast, weaker consistency means you may read slightly old data, and a poor NoSQL schema can ruin performance.</p>
+</details>
+
+<details class='sub'><summary>C. Core theory: keys, ACID, normalization</summary>
+<div class='tw'><table><tr><th>Key</th><th>Rule</th></tr><tr><td>Primary key</td><td>Unique and NOT NULL. Only one per table.</td></tr><tr><td>Unique key</td><td>Unique, allows NULL. Many per table.</td></tr><tr><td>Foreign key</td><td>Keeps referential integrity. Links two tables.</td></tr></table></div>
+<h3>ACID, with examples</h3>
+<ol><li><b>Atomicity (all or nothing):</b> money leaves account A and reaches B, or the whole transaction is rolled back. If the power fails in between, the withdrawal is cancelled so money is not lost.</li><li><b>Consistency (follow the rules):</b> the database moves from one valid state to another. If a rule says balance cannot be negative, a transaction that breaks it is blocked.</li><li><b>Isolation (do not interfere):</b> thousands of transactions run at once, but it should look as if they ran one after another. This is where locks and isolation levels come in (for example, two people buying the last item).</li><li><b>Durability (saved stays saved):</b> once committed, data survives a crash. The change is written to a log on disk before success is shown to the user.</li></ol>
+<p class='say'><b>Why ACID matters:</b> without Atomicity we get partial updates; without Consistency our data breaks business rules; without Isolation concurrent users corrupt each other's work; without Durability we lose data in failures.</p>
+<h3>Normalization and denormalization</h3>
+<ul><li>Normalization breaks tables apart to remove repeated data, avoid anomalies, and save space.</li><li><b>1NF:</b> atomic columns. <b>2NF:</b> no partial dependency. <b>3NF:</b> no transitive dependency. <b>BCNF:</b> a stronger 3NF.</li><li>Denormalization adds repeated data on purpose to make reads faster. It is common in NoSQL and analytics.</li></ul>
+</details>
+
+<details class='sub'><summary>D. Indexes</summary>
+<p>An index is a data structure that lets the database find rows without scanning the whole table, like the index at the end of a book. Without it you search page by page and time grows with the book. With it you look up the keyword, get the page number, and jump there.</p>
+<div class='tw'><table><tr><th>Type</th><th>Notes</th></tr><tr><td>B-tree</td><td>Most common. Lookup is O(log n).</td></tr><tr><td>Hash</td><td>Faster for equality lookups only</td></tr><tr><td>Composite</td><td>Several columns. Usually built as a B-tree.</td></tr><tr><td>Unique</td><td>No duplicate values</td></tr><tr><td>Clustered</td><td>The table is sorted physically in this order</td></tr><tr><td>Non-clustered</td><td>A separate structure that points to the data</td></tr></table></div>
+<pre>CREATE INDEX idx_lastname ON employees(last_name);
+CREATE INDEX idx_employees_name ON employees(first_name, last_name);</pre>
+<p><b>Pros:</b> speeds up SELECT. <b>Cons:</b> slows INSERT, UPDATE and DELETE, and takes memory and disk.</p>
+</details>
+
+<details class='sub'><summary>E. Joins in depth, ON vs WHERE, NULL</summary>
+<div class='tw'><table><tr><th>Join</th><th>Result</th></tr><tr><td>INNER</td><td>Only rows that match in both tables</td></tr><tr><td>LEFT</td><td>All left rows plus matching right rows</td></tr><tr><td>RIGHT</td><td>All right rows plus matching left rows</td></tr><tr><td>FULL OUTER</td><td>All rows from both tables</td></tr><tr><td>CROSS</td><td>Cartesian product (every row with every row)</td></tr><tr><td>SELF</td><td>A table joined with itself, for example employee and manager</td></tr></table></div>
+<p><b>Mental model:</b> every JOIN is like a CROSS JOIN followed by the ON condition. If users has 4 rows and orders has 3, the combinations are 4 x 3 = 12, and ON keeps only the matching ones. This explains why rows multiply (many matches) and why JOIN plus GROUP BY is needed to collapse them. <i>Real engines do not build all combinations; this is only a way to think.</i></p>
+<p><b>Check:</b> users has ids 1 and 2, and orders has user_id 1, 1, 2, 2. An INNER JOIN on u.id = o.user_id returns <b>4 rows</b>.</p>
+<p><b>ON controls matching. WHERE filters the result.</b></p>
+<pre>-- keeps ALL users; orders are matched only if order_id &gt; 100
+SELECT * FROM users u
+LEFT JOIN orders o ON u.id = o.user_id AND o.order_id &gt; 100;
+
+-- filters AFTER the join: users with no match are dropped,
+-- so this behaves like an INNER JOIN
+SELECT * FROM users u
+LEFT JOIN orders o ON u.id = o.user_id
+WHERE o.order_id &gt; 100;</pre>
+<p><b>Interview trap, answered.</b> Query A has <code>WHERE d.department_name = 'Engineering'</code> after a LEFT JOIN. Query B puts <code>AND d.department_name = 'Engineering'</code> inside the ON. They are different. Query A returns only employees of Engineering, so it behaves like an INNER JOIN. Query B returns all employees; the department columns are filled only for Engineering and are NULL for everyone else.</p>
+<p><b>Order of execution:</b> FROM, JOIN, ON, WHERE, GROUP BY, HAVING, SELECT, ORDER BY. <b>WHERE reduces rows. HAVING reduces groups.</b></p>
+<p><b>NULL:</b> NULL means unknown, so <code>id = NULL</code> never matches. Use <code>IS NULL</code> or <code>IS NOT NULL</code>.</p>
+</details>
+
+<details class='sub'><summary>F. Interview queries, grouped by pattern</summary>
+<h3>1. Ranking and aggregation</h3>
+<p>Practice: <a href='https://leetcode.com/problems/second-highest-salary/description/'>Second Highest Salary</a> and <a href='https://leetcode.com/problems/department-highest-salary/description/'>Department Highest Salary</a> on LeetCode.</p>
+<pre>-- second highest salary
+SELECT MAX(salary) AS second_highest
+FROM employees
+WHERE salary &lt; (SELECT MAX(salary) FROM employees);
+
+-- department-wise max salary
+SELECT dept, MAX(salary) FROM employees GROUP BY dept;
+
+-- highest paid employee(s) in each department, with department name
+SELECT e.name, e.salary, e.department_id, dpt.department_name
+FROM employees e
+JOIN (SELECT department_id, MAX(salary) AS max_salary
+      FROM employees GROUP BY department_id) d
+  ON e.department_id = d.department_id AND e.salary = d.max_salary
+JOIN departments dpt ON e.department_id = dpt.id;
+
+-- top 2 paid employees per department
+SELECT name, salary, department_id FROM (
+  SELECT name, salary, department_id,
+         ROW_NUMBER() OVER (PARTITION BY department_id ORDER BY salary DESC) AS rnk
+  FROM employees) t
+WHERE rnk &lt;= 2;
+
+-- print the rank (same salary gets the same rank)
+SELECT name, salary, department_id,
+       DENSE_RANK() OVER (PARTITION BY department_id ORDER BY salary DESC) AS rnk
+FROM employees;</pre>
+<p><code>ROW_NUMBER()</code> gives unique numbers (1, 2, 3). <code>DENSE_RANK()</code> gives the same rank to equal salaries. <code>PARTITION BY</code> is like GROUP BY but does not collapse the rows.</p>
+<h3>2. Duplicates</h3>
+<pre>-- count duplicates
+SELECT GeekRank, COUNT(GeekID) AS DuplicateRanks
+FROM Geeks GROUP BY GeekRank HAVING COUNT(GeekRank) &gt; 1;
+
+-- delete duplicate rows, keep the lowest id (MySQL syntax)
+DELETE t1 FROM employees t1
+JOIN employees t2 ON t1.name = t2.name AND t1.id &gt; t2.id;
+
+-- employees with the same salary as at least one other employee
+SELECT name, salary FROM employees
+WHERE salary IN (SELECT salary FROM employees GROUP BY salary HAVING COUNT(*) &gt; 1);</pre>
+<h3>3. Missing rows and NULL</h3>
+<pre>-- users with no orders
+SELECT u.* FROM users u
+LEFT JOIN orders o ON u.id = o.user_id
+WHERE o.user_id IS NULL;
+
+-- employees with no valid department (NULL or pointing to a missing department)
+SELECT e.* FROM employees e
+LEFT JOIN departments d ON e.department_id = d.id
+WHERE d.id IS NULL;
+
+-- departments with no employees
+SELECT d.id, d.department_name FROM departments d
+LEFT JOIN employees e ON e.department_id = d.id
+WHERE e.id IS NULL;
+
+-- employees who are NOT managers: NOT IN needs the NOT NULL filter
+SELECT name, id FROM employees
+WHERE id NOT IN (SELECT manager_id FROM employees WHERE manager_id IS NOT NULL);
+
+-- same with NOT EXISTS (safer with NULLs)
+SELECT e.name, e.id FROM employees e
+WHERE NOT EXISTS (SELECT 1 FROM employees m WHERE m.manager_id = e.id);</pre>
+<p><b>EXISTS and NOT EXISTS</b> only ask one thing: does the subquery return at least one row? So <code>SELECT 1</code>, <code>SELECT *</code> or <code>SELECT a</code> all behave the same. In the NOT EXISTS query above, if some employee m reports to e, the subquery returns a row, EXISTS is true, NOT EXISTS is false, and e is left out (e is a manager).</p>
+<h3>4. Self join and managers</h3>
+<pre>-- employee and manager names
+SELECT e.name AS employee, m.name AS manager
+FROM employee e LEFT JOIN employee m ON e.manager_id = m.id;
+
+-- employees who earn more than their manager
+SELECT e.name AS employee, e.salary
+FROM employees e JOIN employees m ON e.managerid = m.id
+WHERE e.salary &gt; m.salary;
+
+-- managers who manage more than 1 employee
+SELECT manager_id FROM employees
+WHERE manager_id IS NOT NULL
+GROUP BY manager_id HAVING COUNT(*) &gt; 1;</pre>
+<h3>5. Dates</h3>
+<pre>-- hired in the last 7 days (MySQL)
+SELECT * FROM employees WHERE hire_date &gt;= CURRENT_DATE - INTERVAL 7 DAY;
+-- PostgreSQL: CURRENT_DATE - INTERVAL '7 days'</pre>
+</details>
+
+<details class='sub'><summary>G. Transactions, isolation and locking</summary>
+<ul><li><b>Dirty read:</b> a transaction reads data that another transaction changed but has not committed. If that one rolls back, the data you read was never real. (Example: a SUM query that sees an uncommitted sale.)</li><li><b>Non-repeatable read:</b> you read the same row twice and get different values, because another transaction updated and committed it in between.</li><li><b>Phantom read:</b> you run the same query twice and new rows appear (or disappear), because another transaction inserted or deleted rows and committed.</li></ul>
+<div class='tw'><table><tr><th>Isolation level</th><th>What it prevents</th></tr><tr><td>Read Uncommitted</td><td>Nothing: dirty reads are possible</td></tr><tr><td>Read Committed</td><td>Dirty reads</td></tr><tr><td>Repeatable Read</td><td>Dirty and non-repeatable reads (phantoms may still happen)</td></tr><tr><td>Serializable</td><td>All three, including phantoms. The strictest level.</td></tr></table></div>
+<p><b>How Repeatable Read is built:</b> (1) <b>snapshot isolation</b>: when the transaction starts, you are tied to one version of the data and always see that version; or (2) <b>locking</b>: shared locks on the rows you read, so others cannot change them until you finish.</p>
+<div class='tw'><table><tr><th></th><th>Pessimistic locking</th><th>Optimistic locking</th></tr><tr><td>Idea</td><td>Lock first, update later. Safe and simple.</td><td>Assume no collision. Check before commit, retry on conflict.</td></tr><tr><td>While reading</td><td>Data is locked until commit</td><td>No lock</td></tr><tr><td>On conflict</td><td>Others wait</td><td>Rollback and retry</td></tr><tr><td>Use when</td><td>Conflicts are likely (high contention)</td><td>Conflicts are rare</td></tr><tr><td>Example</td><td>Two withdrawals on one account: the second waits</td><td>Version column checked at update</td></tr></table></div>
+</details>
+
+<details class='sub'><summary>H. Scenario: banking app, scaling and concurrency</summary>
+<p><b>Problem:</b> a banking app supports deposit, withdraw and auto-deduct (like a subscription). Traffic grows, and many requests can arrive at the same time for the same account. Should all requests of a user go to one server, or be spread across many servers with a common way to synchronize?</p>
+<p><b>What the interviewer tests:</b> scalability, concurrent updates on one balance, performance vs consistency, distributed basics (locks, transactions, ordering), and avoiding a single point of failure.</p>
+<p><b>Naive answer:</b> use one server to avoid communication delay. It becomes a bottleneck, a single point of failure, cannot scale out, and has poor availability during failures or maintenance.</p>
+<p><b>Recommended:</b> scale stateless app servers horizontally, and force requests for the same account to run one after another using a common consistency mechanism.</p>
+<div class='tw'><table><tr><th>Option</th><th>How</th><th>Pros</th><th>Cons</th></tr><tr><td><b>A. DB transaction</b></td><td>ACID transaction with a row-level lock on the account row. Flow: client, load balancer, any app server, DB.</td><td>Simple, strong consistency</td><td>DB can become the bottleneck at very high scale</td></tr><tr><td><b>B. Distributed lock</b></td><td>Redis or ZooKeeper lock per accountId before updating the balance</td><td>Works across many servers</td><td>Timeouts, retries, failure handling</td></tr><tr><td><b>C. Queue per account</b></td><td>Kafka partitioned by accountId, so one account's events are processed in order by workers, then written to the DB</td><td>Very scalable, huge parallelism across accounts</td><td>More complex, often async (eventual consistency)</td></tr></table></div>
+<p><b>Is the DB a single box in option A?</b> It is one logical primary. It scales by: (1) primary plus read replicas, (2) a bigger machine (vertical scaling), and (3) later, sharding by accountId, where each shard has its own primary and per-account consistency stays strong.</p>
+<p><b>Banking guarantees to mention:</b> atomicity (all-or-nothing), consistency (balance never negative or corrupt), isolation (no conflicts), <b>idempotency</b> (retries do not apply twice), and auditability (every transaction is logged).</p>
+<p class='say'><b>One-liner:</b> We scale horizontally across servers for throughput and availability. Operations on the same account are serialized with database transactions using row-level locks, or a distributed lock. A single server is simple, but it is a bottleneck and a single point of failure, which a bank cannot accept.</p>
+<p><b>Rule of thumb:</b> DB row locks for most systems; a distributed lock when you must coordinate outside the DB; a partitioned queue for the highest scale.</p>
+</details>
+
+<details class='sub'><summary>I. Stored procedure vs function (basic version)</summary>
+<p>This heading was empty in your notes. Here is a basic version; details differ between databases.</p>
+<div class='tw'><table><tr><th></th><th>Stored procedure</th><th>Function</th></tr><tr><td>Returns</td><td>Optional (can use output parameters)</td><td>Must return a value</td></tr><tr><td>Called with</td><td><code>CALL proc()</code> or EXEC</td><td>Inside a query: <code>SELECT fn(x)</code></td></tr><tr><td>Changes data (INSERT, UPDATE)</td><td>Yes</td><td>Usually limited or not allowed</td></tr><tr><td>Transaction control</td><td>Yes (commit, rollback)</td><td>Usually no</td></tr><tr><td>Use for</td><td>Multi-step business logic</td><td>Reusable calculations</td></tr></table></div>
+</details>
+
+<details class='sub'><summary>J. Corrections and clarifications (read this)</summary>
+<ol><li><b>Cassandra and HBase are wide-column stores,</b> not column-oriented analytics stores. They keep rows with flexible column families and shine at heavy writes and time series. True column-oriented analytics databases are things like ClickHouse, Redshift and BigQuery. The sample table in your notes looks like a normal row-style table.</li><li><b>ON vs WHERE is not wrong, it is different.</b> Putting a filter on the right table in WHERE turns a LEFT JOIN into an INNER JOIN (rows with no match are dropped).</li><li><b>NOT IN with a NULL in the list returns no rows at all</b> (the comparison is unknown); it does not throw an error. That is why the NOT NULL filter is needed, or use NOT EXISTS.</li><li><b>IS NULL on department_id</b> only finds employees with no department id. It misses employees whose department_id points to a department that does not exist (possible if there is no foreign key). The LEFT JOIN with <code>d.id IS NULL</code> finds both.</li><li><b>Every JOIN is a CROSS JOIN plus a filter</b> is a thinking model. Real databases use nested loop, hash or merge joins and do not build all combinations.</li><li><b>NoSQL does not always have lower latency.</b> In-memory key-value stores like Redis do. In general it depends on the workload and the schema design.</li><li><b>DELETE with JOIN and INTERVAL 7 DAY are MySQL syntax.</b> PostgreSQL and others differ.</li><li>I used the alias <code>rnk</code> instead of <code>rank</code>, because RANK is a keyword in many databases.</li></ol>
+</details>
+
+</details>
+
 <h2>1. The big picture</h2>
 <figure class="fig"><svg viewBox="0 0 760 290" role="img" aria-label="Database families: relational, NoSQL (key-value, document, wide-column, graph), and specialized">
 <rect class="c" x="310" y="10" width="140" height="36" rx="8"/><text x="380" y="33" text-anchor="middle">Databases</text>
