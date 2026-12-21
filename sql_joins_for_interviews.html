@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SQL Joins for Interviews (Oracle SQL Guide)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.65); }
+    .toc-link.active {
+      color: #2563eb;
+      border-left-color: #2563eb;
+      font-weight: 600;
+    }
+    .dark .toc-link.active {
+      color: #60a5fa;
+      border-left-color: #60a5fa;
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
+
+  <!-- Sticky Top Header -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-teal-500 flex items-center justify-center text-white font-mono font-bold text-xs shadow-sm shrink-0">
+          JOIN
+        </div>
+        <div class="truncate">
+          <div class="text-sm font-bold tracking-tight truncate">SQL Interview Prep</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 truncate">Complete Joins Guide & Oracle Notes</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Mobile Contents Drawer Button -->
+        <button id="mobileTocBtn" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+          Contents
+        </button>
+
+        <!-- Dark/Light Theme Toggle -->
+        <button id="themeToggle" type="button" aria-label="Toggle Dark Mode" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+          <svg class="w-4 h-4 text-amber-500 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m8.66-9h-1M4.34 12h-1m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z"/></svg>
+          <svg class="w-4 h-4 text-slate-600 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          <span class="hidden sm:inline" id="themeLabel">Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile TOC Drawer -->
+  <div id="mobileTocDrawer" class="fixed inset-0 z-50 hidden lg:hidden">
+    <div id="mobileTocBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+    <div class="fixed right-0 top-0 bottom-0 w-72 max-w-[85vw] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-5 overflow-y-auto shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <span class="text-sm font-bold">On this page</span>
+        <button id="closeMobileToc" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <nav class="space-y-1 text-sm" id="mobileTocNav"></nav>
+    </div>
+  </div>
+
+  <!-- Main Container -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 flex gap-10">
+
+    <!-- Sticky Left Sidebar Navigation -->
+    <aside class="hidden lg:block w-64 shrink-0">
+      <div class="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3 px-3">On this page</div>
+        <nav class="space-y-0.5 text-sm border-l border-slate-200 dark:border-slate-800" id="desktopTocNav">
+          <a href="#sample-tables" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">1. Sample Tables</a>
+          <a href="#join-explorer" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">2. Interactive Join Explorer</a>
+          <a href="#inner-vs-cross" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">3. INNER vs CROSS</a>
+          <a href="#self-join" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">4. SELF JOIN</a>
+          <a href="#summary-table" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">5. Summary Table</a>
+          <a href="#oracle-tip" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">6. Oracle Interview Tip</a>
+        </nav>
+
+        <!-- Quick Cheat Sheet Box -->
+        <div class="mt-8 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+          <div class="font-bold text-slate-700 dark:text-slate-200">Quick Row Counts</div>
+          <div class="space-y-1.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+            <div class="flex justify-between"><span>INNER JOIN</span><span class="font-bold text-blue-600 dark:text-blue-400">3 rows</span></div>
+            <div class="flex justify-between"><span>LEFT JOIN</span><span class="font-bold text-emerald-600 dark:text-emerald-400">5 rows</span></div>
+            <div class="flex justify-between"><span>RIGHT JOIN</span><span class="font-bold text-amber-600 dark:text-amber-400">4 rows</span></div>
+            <div class="flex justify-between"><span>FULL OUTER</span><span class="font-bold text-purple-600 dark:text-purple-400">6 rows</span></div>
+            <div class="flex justify-between"><span>CROSS JOIN</span><span class="font-bold text-rose-600 dark:text-rose-400">16 rows</span></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0 max-w-4xl space-y-16">
+
+      <!-- Hero Section -->
+      <section class="space-y-4 pb-8 border-b border-slate-200 dark:border-slate-800">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/70">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
+          SQL & Oracle Interviews
+        </div>
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+          SQL Joins Explained Visually
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-600 dark:text-slate-400 leading-relaxed">
+          Master <strong>INNER</strong>, <strong>LEFT</strong>, <strong>RIGHT</strong>, <strong>FULL OUTER</strong>, <strong>CROSS</strong>, and <strong>SELF</strong> joins with interactive Venn diagrams, exact output tables, and Oracle SQL notes.
+        </p>
+      </section>
+
+      <!-- 1. Sample Tables Section -->
+      <section id="sample-tables" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">1</span>
+          <h2 class="text-2xl font-bold tracking-tight">Sample Tables</h2>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-5">
+          <!-- Customers Table -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+            <div class="px-4 py-3 bg-blue-50/70 dark:bg-blue-950/40 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <span class="font-bold text-sm text-blue-800 dark:text-blue-300">Customers <span class="font-mono font-normal text-xs opacity-80">(Left Table)</span></span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300">4 rows</span>
+            </div>
+            <table class="w-full text-left text-sm font-mono">
+              <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <tr><th class="px-4 py-2.5">customer_id</th><th class="px-4 py-2.5">customer_name</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                <tr><td class="px-4 py-2.5 font-bold text-blue-600 dark:text-blue-400">1</td><td class="px-4 py-2.5 font-sans">Alice</td></tr>
+                <tr><td class="px-4 py-2.5 font-bold text-blue-600 dark:text-blue-400">2</td><td class="px-4 py-2.5 font-sans">Bob</td></tr>
+                <tr class="bg-amber-50/40 dark:bg-amber-950/10"><td class="px-4 py-2.5 text-slate-500">3</td><td class="px-4 py-2.5 font-sans">Charlie</td></tr>
+                <tr class="bg-amber-50/40 dark:bg-amber-950/10"><td class="px-4 py-2.5 text-slate-500">4</td><td class="px-4 py-2.5 font-sans">David</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Orders Table -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+            <div class="px-4 py-3 bg-teal-50/70 dark:bg-teal-950/40 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <span class="font-bold text-sm text-teal-800 dark:text-teal-300">Orders <span class="font-mono font-normal text-xs opacity-80">(Right Table)</span></span>
+              <span class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300">4 rows</span>
+            </div>
+            <table class="w-full text-left text-sm font-mono">
+              <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <tr><th class="px-4 py-2.5">order_id</th><th class="px-4 py-2.5">customer_id</th><th class="px-4 py-2.5">amount</th></tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                <tr><td class="px-4 py-2.5">101</td><td class="px-4 py-2.5 font-bold text-blue-600 dark:text-blue-400">1</td><td class="px-4 py-2.5">500</td></tr>
+                <tr><td class="px-4 py-2.5">102</td><td class="px-4 py-2.5 font-bold text-blue-600 dark:text-blue-400">1</td><td class="px-4 py-2.5">700</td></tr>
+                <tr><td class="px-4 py-2.5">103</td><td class="px-4 py-2.5 font-bold text-blue-600 dark:text-blue-400">2</td><td class="px-4 py-2.5">900</td></tr>
+                <tr class="bg-rose-50/50 dark:bg-rose-950/20"><td class="px-4 py-2.5">104</td><td class="px-4 py-2.5 font-bold text-rose-600 dark:text-rose-400">5</td><td class="px-4 py-2.5">1000</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Key Observations Box -->
+        <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2.5 text-sm">
+          <div class="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Key Observations
+          </div>
+          <ul class="grid sm:grid-cols-2 gap-2 text-slate-600 dark:text-slate-300 text-xs sm:text-sm list-disc list-inside">
+            <li><strong>Alice</strong> (id=1) has <strong>2 orders</strong> (101, 102).</li>
+            <li><strong>Bob</strong> (id=2) has <strong>1 order</strong> (103).</li>
+            <li><strong>Charlie</strong> &amp; <strong>David</strong> have <strong>0 orders</strong>.</li>
+            <li>Order <strong>104</strong> has <code class="font-mono text-rose-600 dark:text-rose-400 font-semibold">customer_id=5</code>, which doesn't exist in Customers.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- 2. Interactive Join Explorer -->
+      <section id="join-explorer" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 text-xs font-bold">2</span>
+          <h2 class="text-2xl font-bold tracking-tight">Interactive Join Explorer</h2>
+        </div>
+
+        <!-- Join Type Selector Tabs -->
+        <div class="flex flex-wrap gap-2" id="joinTabs">
+          <button type="button" data-join="inner" class="join-tab px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-blue-600 text-white shadow-sm">INNER JOIN</button>
+          <button type="button" data-join="left" class="join-tab px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">LEFT JOIN</button>
+          <button type="button" data-join="right" class="join-tab px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">RIGHT JOIN</button>
+          <button type="button" data-join="full" class="join-tab px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">FULL OUTER JOIN</button>
+          <button type="button" data-join="cross" class="join-tab px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">CROSS JOIN</button>
+        </div>
+
+        <!-- Explorer Card -->
+        <div id="joinExplorerCard" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden fade-in">
+          <div class="grid md:grid-cols-12 border-b border-slate-200 dark:border-slate-800">
+            <!-- Left: SVG Venn / Grid Diagram -->
+            <div class="md:col-span-5 p-6 bg-slate-50 dark:bg-slate-900/70 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-800">
+              <div id="joinDiagram" class="w-full max-w-[240px]"></div>
+              <div id="joinDiagramCaption" class="mt-3 text-xs font-semibold text-slate-500 dark:text-slate-400 text-center"></div>
+            </div>
+
+            <!-- Right: Explanation + SQL Code -->
+            <div class="md:col-span-7 p-6 space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h3 id="joinTitle" class="text-xl font-bold text-slate-900 dark:text-white"></h3>
+                  <p id="joinDesc" class="text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed"></p>
+                </div>
+                <span id="joinRowBadge" class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"></span>
+              </div>
+
+              <!-- Optional "Easy way to remember" callout for LEFT / RIGHT -->
+              <div id="joinRememberBox" class="hidden p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200"></div>
+
+              <!-- SQL Code Block with Copy Button -->
+              <div class="relative rounded-xl bg-slate-950 text-slate-100 overflow-hidden">
+                <div class="flex items-center justify-between px-3.5 py-2 border-b border-slate-800 bg-slate-900/80">
+                  <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">SQL Query</span>
+                  <button type="button" id="copyExplorerSqlBtn" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+                    <span id="copyExplorerSqlLabel">Copy</span>
+                  </button>
+                </div>
+                <pre id="joinSqlCode" class="p-4 font-mono text-xs sm:text-sm leading-relaxed overflow-x-auto"></pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Output Table -->
+          <div class="p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Rendered Output Table</span>
+              <span id="joinTableCount" class="text-xs font-mono text-slate-500 dark:text-slate-400"></span>
+            </div>
+            <div id="joinOutputTable" class="overflow-auto max-h-80 rounded-xl border border-slate-200 dark:border-slate-800"></div>
+          </div>
+
+          <!-- CROSS JOIN Real-World Use Cases (Shown when CROSS JOIN tab is active) -->
+          <div id="crossJoinUseCases" class="hidden border-t border-slate-200 dark:border-slate-800 bg-rose-50/30 dark:bg-rose-950/10 p-5 sm:p-6 space-y-5 fade-in">
+            <div class="space-y-1">
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">
+                Real-World Use Cases
+              </div>
+              <h4 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                Why use <code class="font-mono text-base sm:text-lg text-rose-600 dark:text-rose-400">CROSS JOIN</code> if there is no <code class="font-mono text-base sm:text-lg">ON</code> condition?
+              </h4>
+              <p class="text-sm text-slate-600 dark:text-slate-300">
+                You use it whenever you intentionally want <strong>every possible combination</strong> of two lists. Here are the 4 most common real-life uses:
+              </p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-4">
+              <!-- Use Case 1: Product Variants -->
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-xs">
+                <div>
+                  <div class="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">1. E-Commerce</div>
+                  <h5 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Generating Product Variants</h5>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                    Clothing store launching a T-shirt with Sizes (<code class="font-mono">S, M, L</code>) and Colors (<code class="font-mono">Red, Blue, Black</code>) → generating all <strong>9 SKUs</strong>.
+                  </p>
+                </div>
+                <div class="rounded-xl bg-slate-950 text-slate-100 overflow-hidden">
+                  <div class="flex items-center justify-between px-3 py-1.5 border-b border-slate-800 bg-slate-900/80">
+                    <span class="text-[10px] font-mono text-slate-400 uppercase">SQL</span>
+                    <button type="button" data-copy-target="crossUse1Sql" class="copy-static-btn inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer">Copy</button>
+                  </div>
+                  <pre id="crossUse1Sql" class="p-3 font-mono text-[11px] sm:text-xs leading-relaxed overflow-x-auto"><span class="text-pink-400">SELECT</span> s.size_name, c.color_name
+<span class="text-pink-400">FROM</span> sizes s
+<span class="text-rose-400 font-bold">CROSS JOIN</span> colors c;</pre>
+                </div>
+                <div class="flex flex-wrap gap-1.5 pt-0.5">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">S-Red</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">S-Blue</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">S-Black</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">M-Red</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">M-Blue</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">M-Black</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">L-Red</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">L-Blue</span>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70">L-Black</span>
+                </div>
+              </div>
+
+              <!-- Use Case 2: Missing-Data Reports -->
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-xs">
+                <div>
+                  <div class="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">2. Very Common in Interviews!</div>
+                  <h5 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Building Missing-Data Reports</h5>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                    Monthly sales report showing <strong>every store</strong> for <strong>every month</strong>, even with $0 sales. Build the grid with <code class="font-mono">stores × months</code>, then <code class="font-mono">LEFT JOIN</code> actual sales.
+                  </p>
+                </div>
+                <div class="rounded-xl bg-slate-950 text-slate-100 overflow-hidden">
+                  <div class="flex items-center justify-between px-3 py-1.5 border-b border-slate-800 bg-slate-900/80">
+                    <span class="text-[10px] font-mono text-slate-400 uppercase">SQL</span>
+                    <button type="button" data-copy-target="crossUse2Sql" class="copy-static-btn inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer">Copy</button>
+                  </div>
+                  <pre id="crossUse2Sql" class="p-3 font-mono text-[11px] sm:text-xs leading-relaxed overflow-x-auto"><span class="text-pink-400">SELECT</span> st.store_name, m.month_name,
+       <span class="text-cyan-300">COALESCE</span>(sa.total, <span class="text-amber-300">0</span>) <span class="text-pink-400">AS</span> revenue
+<span class="text-pink-400">FROM</span> stores st
+<span class="text-rose-400 font-bold">CROSS JOIN</span> months m
+<span class="text-emerald-400 font-bold">LEFT JOIN</span> sales sa
+  <span class="text-pink-400">ON</span> sa.store_id = st.store_id
+ <span class="text-pink-400">AND</span> sa.month_id = m.month_id;</pre>
+                </div>
+              </div>
+
+              <!-- Use Case 3: Scheduling & Pairings -->
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2.5 shadow-xs">
+                <div>
+                  <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">3. Matrix Creation</div>
+                  <h5 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Scheduling &amp; Pairings</h5>
+                </div>
+                <ul class="text-xs text-slate-600 dark:text-slate-300 space-y-2 list-disc list-inside leading-relaxed">
+                  <li><strong>Sports tournaments:</strong> Round-robin fixtures matching every team against every other team.</li>
+                  <li><strong>Shift rosters:</strong> Pairing every employee with every day of the week to create a blank schedule template.</li>
+                </ul>
+              </div>
+
+              <!-- Use Case 4: Single Global Value -->
+              <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3 shadow-xs">
+                <div>
+                  <div class="text-xs font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wider">4. Global Config (N × 1 = N)</div>
+                  <h5 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Applying a Single Global Value to Every Row</h5>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                    Attaching a 1-row configuration table (<code class="font-mono">tax_rate</code> or <code class="font-mono">exchange_rate</code>) to every row in <code class="font-mono">orders</code>.
+                  </p>
+                </div>
+                <div class="rounded-xl bg-slate-950 text-slate-100 overflow-hidden">
+                  <div class="flex items-center justify-between px-3 py-1.5 border-b border-slate-800 bg-slate-900/80">
+                    <span class="text-[10px] font-mono text-slate-400 uppercase">SQL</span>
+                    <button type="button" data-copy-target="crossUse4Sql" class="copy-static-btn inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer">Copy</button>
+                  </div>
+                  <pre id="crossUse4Sql" class="p-3 font-mono text-[11px] sm:text-xs leading-relaxed overflow-x-auto"><span class="text-pink-400">SELECT</span> o.order_id, o.amount,
+       o.amount * t.gst_rate <span class="text-pink-400">AS</span> tax
+<span class="text-pink-400">FROM</span> orders o
+<span class="text-rose-400 font-bold">CROSS JOIN</span> tax_config t; <span class="text-slate-400">-- Only 1 row</span></pre>
+                </div>
+              </div>
+            </div>
+
+            <!-- Rule of Thumb Callout Box -->
+            <div class="rounded-2xl bg-gradient-to-r from-blue-50 to-rose-50 dark:from-blue-950/30 dark:to-rose-950/30 border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Rule of Thumb</div>
+              <div class="grid sm:grid-cols-2 gap-3 text-xs sm:text-sm">
+                <div class="flex items-start gap-2">
+                  <span class="w-2 h-2 rounded-full bg-blue-600 mt-1.5 shrink-0"></span>
+                  <span>Use <code class="font-mono font-bold text-blue-600 dark:text-blue-400">INNER JOIN</code> when you want to <strong>match existing relationships</strong>.</span>
+                </div>
+                <div class="flex items-start gap-2">
+                  <span class="w-2 h-2 rounded-full bg-rose-600 mt-1.5 shrink-0"></span>
+                  <span>Use <code class="font-mono font-bold text-rose-600 dark:text-rose-400">CROSS JOIN</code> when you want to <strong>generate combinations</strong> (like sizes × colors, or stores × months).</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. SELF JOIN Section -->
+      <section id="self-join" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300 text-xs font-bold">4</span>
+          <h2 class="text-2xl font-bold tracking-tight">SELF JOIN</h2>
+        </div>
+
+        <p class="text-slate-600 dark:text-slate-300 text-sm sm:text-base">
+          A <strong>SELF JOIN</strong> joins a table with itself. Using table aliases, the same <code class="font-mono text-xs bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">employees</code> table plays two roles: <code class="font-mono text-purple-600 dark:text-purple-400 font-bold">e</code> (employee) and <code class="font-mono text-teal-600 dark:text-teal-400 font-bold">m</code> (manager).
+        </p>
+
+        <div class="grid md:grid-cols-2 gap-5 items-start">
+          <!-- Input employees table + Tree Hierarchy -->
+          <div class="space-y-4">
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+              <div class="px-4 py-2.5 bg-slate-100 dark:bg-slate-800 text-xs font-bold uppercase tracking-wider">employees (Input Table)</div>
+              <table class="w-full text-left text-xs sm:text-sm font-mono">
+                <thead class="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                  <tr><th class="px-4 py-2">emp_id</th><th class="px-4 py-2">name</th><th class="px-4 py-2">manager_id</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tr><td class="px-4 py-2">1</td><td class="px-4 py-2 font-sans font-semibold">John</td><td class="px-4 py-2"><span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-500 text-[11px]">NULL</span></td></tr>
+                  <tr><td class="px-4 py-2">2</td><td class="px-4 py-2 font-sans font-semibold">Alice</td><td class="px-4 py-2">1</td></tr>
+                  <tr><td class="px-4 py-2">3</td><td class="px-4 py-2 font-sans font-semibold">Bob</td><td class="px-4 py-2">1</td></tr>
+                  <tr><td class="px-4 py-2">4</td><td class="px-4 py-2 font-sans font-semibold">Charlie</td><td class="px-4 py-2">2</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Visual Hierarchy Tree -->
+            <div class="p-4 rounded-2xl border border-purple-200 dark:border-purple-900/60 bg-purple-50/40 dark:bg-purple-950/20">
+              <div class="text-xs font-bold uppercase tracking-wider text-purple-700 dark:text-purple-300 mb-3">Org Hierarchy Tree</div>
+              <div class="font-mono text-xs space-y-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-1 rounded-lg bg-purple-600 text-white font-bold">John (1)</span>
+                  <span class="text-slate-500 dark:text-slate-400 text-[11px]">← Top manager (NULL)</span>
+                </div>
+                <div class="pl-6 border-l-2 border-purple-300 dark:border-purple-800 space-y-2">
+                  <div class="flex items-center gap-2">
+                    <span class="text-purple-400">├─</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-700 font-semibold">Alice (2)</span>
+                  </div>
+                  <div class="pl-8 border-l-2 border-purple-300 dark:border-purple-800">
+                    <div class="flex items-center gap-2">
+                      <span class="text-purple-400">└─</span>
+                      <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">Charlie (4)</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-purple-400">└─</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-700 font-semibold">Bob (3)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SQL Query + Output Table -->
+          <div class="space-y-4">
+            <div class="rounded-xl bg-slate-950 text-slate-100 overflow-hidden">
+              <div class="flex items-center justify-between px-3.5 py-2 border-b border-slate-800 bg-slate-900/80">
+                <span class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">SELF JOIN Query</span>
+                <button type="button" data-copy-target="selfJoinSql" class="copy-static-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer">Copy</button>
+              </div>
+              <pre id="selfJoinSql" class="p-4 font-mono text-xs sm:text-sm leading-relaxed overflow-x-auto"><span class="text-pink-400">SELECT</span> e.name <span class="text-pink-400">AS</span> employee,
+       m.name <span class="text-pink-400">AS</span> manager
+<span class="text-pink-400">FROM</span> employees <span class="text-purple-300 font-bold">e</span>
+<span class="text-pink-400">LEFT JOIN</span> employees <span class="text-teal-300 font-bold">m</span>
+<span class="text-pink-400">ON</span> <span class="text-purple-300">e</span>.manager_id = <span class="text-teal-300">m</span>.emp_id;</pre>
+            </div>
+
+            <div class="rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-slate-900 overflow-hidden">
+              <div class="px-4 py-2.5 bg-emerald-50/70 dark:bg-emerald-950/40 text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex justify-between">
+                <span>Output</span>
+                <span class="font-mono font-normal">4 rows</span>
+              </div>
+              <table class="w-full text-left text-xs sm:text-sm">
+                <thead class="border-b border-slate-200 dark:border-slate-800 text-slate-500 font-mono text-xs">
+                  <tr><th class="px-4 py-2">Employee</th><th class="px-4 py-2">Manager</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tr><td class="px-4 py-2 font-medium">John</td><td class="px-4 py-2"><span class="font-mono px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-500 text-[11px]">NULL</span></td></tr>
+                  <tr><td class="px-4 py-2 font-medium">Alice</td><td class="px-4 py-2">John</td></tr>
+                  <tr><td class="px-4 py-2 font-medium">Bob</td><td class="px-4 py-2">John</td></tr>
+                  <tr><td class="px-4 py-2 font-medium">Charlie</td><td class="px-4 py-2">Alice</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Summary Table -->
+      <section id="summary-table" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">5</span>
+          <h2 class="text-2xl font-bold tracking-tight">Summary Comparison Table</h2>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <th class="px-4 py-3">Join</th>
+                <th class="px-4 py-3">Keeps</th>
+                <th class="px-4 py-3">Matching Required?</th>
+                <th class="px-4 py-3">Unmatched Rows</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-xs sm:text-sm">
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="px-4 py-3 font-mono font-bold text-blue-600 dark:text-blue-400">INNER JOIN</td>
+                <td class="px-4 py-3">Only matching rows</td>
+                <td class="px-4 py-3">Yes (<code class="font-mono text-xs">ON</code>)</td>
+                <td class="px-4 py-3 text-slate-500">Excluded</td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="px-4 py-3 font-mono font-bold text-emerald-600 dark:text-emerald-400">LEFT JOIN</td>
+                <td class="px-4 py-3">All left rows</td>
+                <td class="px-4 py-3">Yes (<code class="font-mono text-xs">ON</code>)</td>
+                <td class="px-4 py-3">Right side becomes <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">NULL</span></td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="px-4 py-3 font-mono font-bold text-amber-600 dark:text-amber-400">RIGHT JOIN</td>
+                <td class="px-4 py-3">All right rows</td>
+                <td class="px-4 py-3">Yes (<code class="font-mono text-xs">ON</code>)</td>
+                <td class="px-4 py-3">Left side becomes <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">NULL</span></td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="px-4 py-3 font-mono font-bold text-purple-600 dark:text-purple-400">FULL OUTER JOIN</td>
+                <td class="px-4 py-3">All rows from both tables</td>
+                <td class="px-4 py-3">Yes (<code class="font-mono text-xs">ON</code>)</td>
+                <td class="px-4 py-3">Missing side becomes <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400">NULL</span></td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="px-4 py-3 font-mono font-bold text-rose-600 dark:text-rose-400">CROSS JOIN</td>
+                <td class="px-4 py-3">Cartesian product (<code class="font-mono text-xs">A × B</code>)</td>
+                <td class="px-4 py-3">No</td>
+                <td class="px-4 py-3 text-slate-500">N/A (all combinations)</td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                <td class="px-4 py-3 font-mono font-bold text-teal-600 dark:text-teal-400">SELF JOIN</td>
+                <td class="px-4 py-3">Same table joined to itself</td>
+                <td class="px-4 py-3">Yes (<code class="font-mono text-xs">ON</code>)</td>
+                <td class="px-4 py-3">Depends on INNER/LEFT/RIGHT</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 6. Oracle Interview Tip -->
+      <section id="oracle-tip" class="scroll-mt-24 pb-8">
+        <div class="rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border-l-4 border-amber-500 p-6 shadow-xs space-y-3">
+          <div class="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-bold text-lg">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+            Interview Tip (Oracle SQL)
+          </div>
+          <p class="text-sm text-amber-950 dark:text-amber-100 leading-relaxed">
+            In Oracle SQL, you'll most commonly use <code class="font-mono text-xs font-semibold">INNER JOIN</code>, <code class="font-mono text-xs font-semibold">LEFT OUTER JOIN</code> (or <code class="font-mono text-xs font-semibold">LEFT JOIN</code>), <code class="font-mono text-xs font-semibold">FULL OUTER JOIN</code>, and <code class="font-mono text-xs font-semibold">CROSS JOIN</code>.
+          </p>
+          <p class="text-sm text-amber-950 dark:text-amber-100 leading-relaxed">
+            <strong>Pro tip:</strong> In real-world Oracle applications, <code class="font-mono text-xs font-semibold">RIGHT JOIN</code> is relatively uncommon because you can usually rewrite it as a <code class="font-mono text-xs font-semibold">LEFT JOIN</code> by simply swapping the table order, which most developers find much easier to read.
+          </p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // --- Theme Toggle ---
+    const themeToggle = document.getElementById('themeToggle');
+    const themeLabel = document.getElementById('themeLabel');
+    const htmlEl = document.documentElement;
+
+    function applyTheme(theme) {
+      if (theme === 'dark') {
+        htmlEl.classList.add('dark');
+        themeLabel.textContent = 'Light';
+      } else {
+        htmlEl.classList.remove('dark');
+        themeLabel.textContent = 'Dark';
+      }
+    }
+    const savedTheme = localStorage.getItem('sql-joins-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    applyTheme(savedTheme);
+    themeToggle.addEventListener('click', () => {
+      const next = htmlEl.classList.contains('dark') ? 'light' : 'dark';
+      localStorage.setItem('sql-joins-theme', next);
+      applyTheme(next);
+    });
+
+    // --- Mobile TOC ---
+    const mobileTocBtn = document.getElementById('mobileTocBtn');
+    const mobileTocDrawer = document.getElementById('mobileTocDrawer');
+    const closeMobileToc = document.getElementById('closeMobileToc');
+    const mobileTocBackdrop = document.getElementById('mobileTocBackdrop');
+    const desktopTocNav = document.getElementById('desktopTocNav');
+    const mobileTocNav = document.getElementById('mobileTocNav');
+
+    mobileTocNav.innerHTML = desktopTocNav.innerHTML;
+    mobileTocNav.querySelectorAll('a').forEach(a => {
+      a.className = 'block py-2 px-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+      a.addEventListener('click', () => mobileTocDrawer.classList.add('hidden'));
+    });
+    mobileTocBtn.addEventListener('click', () => mobileTocDrawer.classList.remove('hidden'));
+    closeMobileToc.addEventListener('click', () => mobileTocDrawer.classList.add('hidden'));
+    mobileTocBackdrop.addEventListener('click', () => mobileTocDrawer.classList.add('hidden'));
+
+    // --- Copy Helper (uses execCommand for iframe compatibility) ---
+    function copyTextToClipboard(text, btnLabelEl, originalText = 'Copy') {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        btnLabelEl.textContent = 'Copied!';
+        setTimeout(() => { btnLabelEl.textContent = originalText; }, 1800);
+      } catch (e) {
+        btnLabelEl.textContent = 'Ctrl+C';
+      }
+      document.body.removeChild(textarea);
+    }
+
+    document.querySelectorAll('.copy-static-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.getAttribute('data-copy-target'));
+        if (target) copyTextToClipboard(target.innerText.trim(), btn, 'Copy');
+      });
+    });
+
+    // --- Sample Data ---
+    const customers = [
+      { id: 1, name: 'Alice' },
+      { id: 2, name: 'Bob' },
+      { id: 3, name: 'Charlie' },
+      { id: 4, name: 'David' }
+    ];
+    const orders = [
+      { order_id: 101, customer_id: 1, amount: 500 },
+      { order_id: 102, customer_id: 1, amount: 700 },
+      { order_id: 103, customer_id: 2, amount: 900 },
+      { order_id: 104, customer_id: 5, amount: 1000 }
+    ];
+
+    const crossRows = [];
+    customers.forEach(c => {
+      orders.forEach(o => {
+        crossRows.push([c.name, o.order_id]);
+      });
+    });
+
+    // --- SVG Venn Diagrams ---
+    function makeVenn(mode) {
+      const activeFill = '#2563eb';
+      const fillLeft = (mode === 'left' || mode === 'full') ? activeFill : 'transparent';
+      const fillRight = (mode === 'right' || mode === 'full') ? activeFill : 'transparent';
+      const fillMid = (mode !== 'none') ? activeFill : 'transparent';
+      return `
+        <svg viewBox="0 0 220 130" class="w-full h-auto">
+          <defs>
+            <clipPath id="clipLeft"><circle cx="80" cy="65" r="50"/></clipPath>
+          </defs>
+          <circle cx="80" cy="65" r="50" fill="${fillLeft}" fill-opacity="0.32" stroke="#2563eb" stroke-width="2.5"/>
+          <circle cx="140" cy="65" r="50" fill="${fillRight}" fill-opacity="0.32" stroke="#0d9488" stroke-width="2.5"/>
+          <circle cx="140" cy="65" r="50" clip-path="url(#clipLeft)" fill="${fillMid}" fill-opacity="0.72"/>
+          <text x="58" y="69" text-anchor="middle" class="text-[11px] font-bold fill-slate-900 dark:fill-white">Customers</text>
+          <text x="162" y="69" text-anchor="middle" class="text-[11px] font-bold fill-slate-900 dark:fill-white">Orders</text>
+        </svg>
+      `;
+    }
+
+    const crossGridSvg = `
+      <svg viewBox="0 0 220 130" class="w-full h-auto">
+        <g stroke="#e11d48" stroke-width="1.2" fill="#e11d48" fill-opacity="0.22">
+          ${[0,1,2,3].map(r => [0,1,2,3].map(c => `<rect x="${42 + c*36}" y="${14 + r*26}" width="30" height="20" rx="4"/>`).join('')).join('')}
+        </g>
+        <text x="110" y="126" text-anchor="middle" class="text-[10px] font-mono font-bold fill-rose-600 dark:fill-rose-400">4 × 4 = 16 Combinations</text>
+      </svg>
+    `;
+
+    // --- Join Explorer Data ---
+    const joinData = {
+      inner: {
+        title: 'INNER JOIN',
+        desc: 'Returns only matching rows where customer_id exists in both Customers and Orders. Charlie, David, and Order 104 are excluded.',
+        badge: '3 rows',
+        caption: 'Overlap (matching rows only)',
+        diagram: makeVenn('inner'),
+        remember: '',
+        sqlRaw: `SELECT c.customer_name,\n       o.order_id,\n       o.amount\nFROM customers c\nINNER JOIN orders o\nON c.customer_id = o.customer_id;`,
+        sqlHtml: `<span class="text-pink-400">SELECT</span> c.customer_name,\n       o.order_id,\n       o.amount\n<span class="text-pink-400">FROM</span> customers c\n<span class="text-blue-400 font-bold">INNER JOIN</span> orders o\n<span class="text-pink-400">ON</span> c.customer_id = o.customer_id;`,
+        headers: ['customer', 'order', 'amount'],
+        rows: [
+          ['Alice', 101, 500],
+          ['Alice', 102, 700],
+          ['Bob', 103, 900],
+        ]
+      },
+      left: {
+        title: 'LEFT JOIN (LEFT OUTER JOIN)',
+        desc: 'Returns all rows from the left table (Customers), even if there is no matching order. Unmatched columns from Orders become NULL.',
+        badge: '5 rows',
+        caption: 'All of Customers + matched Orders',
+        diagram: makeVenn('left'),
+        remember: '<strong>Easy way to remember:</strong> Keep everything from the <strong>LEFT</strong> table (Customers).',
+        sqlRaw: `SELECT c.customer_name,\n       o.order_id,\n       o.amount\nFROM customers c\nLEFT JOIN orders o\nON c.customer_id = o.customer_id;`,
+        sqlHtml: `<span class="text-pink-400">SELECT</span> c.customer_name,\n       o.order_id,\n       o.amount\n<span class="text-pink-400">FROM</span> customers c\n<span class="text-emerald-400 font-bold">LEFT JOIN</span> orders o\n<span class="text-pink-400">ON</span> c.customer_id = o.customer_id;`,
+        headers: ['customer', 'order', 'amount'],
+        rows: [
+          ['Alice', 101, 500],
+          ['Alice', 102, 700],
+          ['Bob', 103, 900],
+          ['Charlie', null, null],
+          ['David', null, null],
+        ]
+      },
+      right: {
+        title: 'RIGHT JOIN (RIGHT OUTER JOIN)',
+        desc: 'Returns all rows from the right table (Orders), even if there is no matching customer. Order 104 appears with a NULL customer name.',
+        badge: '4 rows',
+        caption: 'Matched Customers + all of Orders',
+        diagram: makeVenn('right'),
+        remember: '<strong>Easy way to remember:</strong> Keep everything from the <strong>RIGHT</strong> table (Orders).',
+        sqlRaw: `SELECT c.customer_name,\n       o.order_id,\n       o.amount\nFROM customers c\nRIGHT JOIN orders o\nON c.customer_id = o.customer_id;`,
+        sqlHtml: `<span class="text-pink-400">SELECT</span> c.customer_name,\n       o.order_id,\n       o.amount\n<span class="text-pink-400">FROM</span> customers c\n<span class="text-amber-400 font-bold">RIGHT JOIN</span> orders o\n<span class="text-pink-400">ON</span> c.customer_id = o.customer_id;`,
+        headers: ['customer', 'order', 'amount'],
+        rows: [
+          ['Alice', 101, 500],
+          ['Alice', 102, 700],
+          ['Bob', 103, 900],
+          [null, 104, 1000],
+        ]
+      },
+      full: {
+        title: 'FULL OUTER JOIN',
+        desc: 'Keeps every row from both tables. Nothing is lost—missing matches on either side are filled with NULL.',
+        badge: '6 rows',
+        caption: 'Everything from both tables',
+        diagram: makeVenn('full'),
+        remember: '',
+        sqlRaw: `SELECT c.customer_name,\n       o.order_id,\n       o.amount\nFROM customers c\nFULL OUTER JOIN orders o\nON c.customer_id = o.customer_id;`,
+        sqlHtml: `<span class="text-pink-400">SELECT</span> c.customer_name,\n       o.order_id,\n       o.amount\n<span class="text-pink-400">FROM</span> customers c\n<span class="text-purple-400 font-bold">FULL OUTER JOIN</span> orders o\n<span class="text-pink-400">ON</span> c.customer_id = o.customer_id;`,
+        headers: ['customer', 'order', 'amount'],
+        rows: [
+          ['Alice', 101, 500],
+          ['Alice', 102, 700],
+          ['Bob', 103, 900],
+          ['Charlie', null, null],
+          ['David', null, null],
+          [null, 104, 1000],
+        ]
+      },
+      cross: {
+        title: 'CROSS JOIN',
+        desc: 'Cartesian product: pairs every row from Customers (4) with every row from Orders (4). No ON condition is used.',
+        badge: '16 rows',
+        caption: 'Every row × every row',
+        diagram: crossGridSvg,
+        remember: '',
+        sqlRaw: `SELECT c.customer_name,\n       o.order_id\nFROM customers c\nCROSS JOIN orders o;`,
+        sqlHtml: `<span class="text-pink-400">SELECT</span> c.customer_name,\n       o.order_id\n<span class="text-pink-400">FROM</span> customers c\n<span class="text-rose-400 font-bold">CROSS JOIN</span> orders o;`,
+        headers: ['Customer', 'Order'],
+        rows: crossRows
+      }
+    };
+
+    let activeJoin = 'inner';
+    const joinExplorerCard = document.getElementById('joinExplorerCard');
+    const joinDiagram = document.getElementById('joinDiagram');
+    const joinDiagramCaption = document.getElementById('joinDiagramCaption');
+    const joinTitle = document.getElementById('joinTitle');
+    const joinDesc = document.getElementById('joinDesc');
+    const joinRowBadge = document.getElementById('joinRowBadge');
+    const joinRememberBox = document.getElementById('joinRememberBox');
+    const joinSqlCode = document.getElementById('joinSqlCode');
+    const joinTableCount = document.getElementById('joinTableCount');
+    const joinOutputTable = document.getElementById('joinOutputTable');
+    const crossJoinUseCases = document.getElementById('crossJoinUseCases');
+    const copyExplorerSqlBtn = document.getElementById('copyExplorerSqlBtn');
+    const copyExplorerSqlLabel = document.getElementById('copyExplorerSqlLabel');
+
+    function renderCell(val) {
+      if (val === null) {
+        return `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-mono text-[11px] font-semibold">NULL</span>`;
+      }
+      return val;
+    }
+
+    function renderJoin(key) {
+      activeJoin = key;
+      const d = joinData[key];
+      joinDiagram.innerHTML = d.diagram;
+      joinDiagramCaption.textContent = d.caption;
+      joinTitle.textContent = d.title;
+      joinDesc.textContent = d.desc;
+      joinRowBadge.textContent = d.badge;
+      joinSqlCode.innerHTML = d.sqlHtml;
+      joinTableCount.textContent = `Showing ${d.rows.length} rows`;
+
+      if (d.remember) {
+        joinRememberBox.innerHTML = d.remember;
+        joinRememberBox.classList.remove('hidden');
+      } else {
+        joinRememberBox.classList.add('hidden');
+      }
+
+      const thead = d.headers.map(h => `<th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 sticky top-0 bg-slate-100 dark:bg-slate-800">${h}</th>`).join('');
+      const tbody = d.rows.map(r => `
+        <tr class="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40">
+          ${r.map(val => `<td class="px-4 py-2 font-mono text-xs sm:text-sm">${renderCell(val)}</td>`).join('')}
+        </tr>
+      `).join('');
+
+      joinOutputTable.innerHTML = `
+        <table class="w-full border-collapse bg-white dark:bg-slate-900">
+          <thead><tr>${thead}</tr></thead>
+          <tbody>${tbody}</tbody>
+        </table>
+      `;
+
+      // Show real-world use cases specifically when CROSS JOIN is active
+      if (crossJoinUseCases) {
+        if (key === 'cross') {
+          crossJoinUseCases.classList.remove('hidden');
+        } else {
+          crossJoinUseCases.classList.add('hidden');
+        }
+      }
+
+      joinExplorerCard.classList.remove('fade-in');
+      void joinExplorerCard.offsetWidth;
+      joinExplorerCard.classList.add('fade-in');
+    }
+
+    document.querySelectorAll('.join-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.join-tab').forEach(b => {
+          b.className = 'join-tab px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+        });
+        btn.className = 'join-tab px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer bg-blue-600 text-white shadow-sm';
+        renderJoin(btn.getAttribute('data-join'));
+      });
+    });
+
+    copyExplorerSqlBtn.addEventListener('click', () => {
+      copyTextToClipboard(joinData[activeJoin].sqlRaw, copyExplorerSqlLabel, 'Copy');
+    });
+
+    renderJoin('inner');
+
+    // --- Scroll Spy for Active TOC Link ---
+    const sections = document.querySelectorAll('main section[id]');
+    const tocLinks = document.querySelectorAll('#desktopTocNav .toc-link');
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(sec => {
+        if (sec.getBoundingClientRect().top <= 140) current = sec.getAttribute('id');
+      });
+      tocLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === `#${current}`) link.classList.add('active');
+      });
+    }, { passive: true });
+  </script>
+</body>
+</html>
