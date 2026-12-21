@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Normalization for System Design Interviews</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Subtle highlight animation for redundancy & inconsistency demos */
+    .highlight-redundant {
+      background-color: rgba(245, 158, 11, 0.25) !important;
+      color: #b45309 !important;
+      font-weight: 600;
+      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.5);
+      transition: all 0.25s ease;
+    }
+    .dark .highlight-redundant {
+      background-color: rgba(245, 158, 11, 0.2) !important;
+      color: #fcd34d !important;
+      box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.45);
+    }
+    .highlight-inconsistent {
+      background-color: rgba(239, 68, 68, 0.22) !important;
+      color: #b91c1c !important;
+      font-weight: 700;
+      box-shadow: inset 0 0 0 1.5px rgba(239, 68, 68, 0.65);
+      transition: all 0.25s ease;
+    }
+    .dark .highlight-inconsistent {
+      background-color: rgba(239, 68, 68, 0.28) !important;
+      color: #fca5a5 !important;
+      box-shadow: inset 0 0 0 1.5px rgba(239, 68, 68, 0.65);
+    }
+    .highlight-updated {
+      background-color: rgba(16, 185, 129, 0.2) !important;
+      color: #047857 !important;
+      font-weight: 600;
+      transition: all 0.25s ease;
+    }
+    .dark .highlight-updated {
+      background-color: rgba(16, 185, 129, 0.22) !important;
+      color: #6ee7b7 !important;
+    }
+    /* Custom scrollbar for code & tables */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.6);
+    }
+    .toc-link.active {
+      color: #2563eb;
+      border-left-color: #2563eb;
+      font-weight: 600;
+    }
+    .dark .toc-link.active {
+      color: #60a5fa;
+      border-left-color: #60a5fa;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200">
+
+  <!-- Top Header / Navbar -->
+  <header class="sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-emerald-500 flex items-center justify-center text-white font-bold shadow-sm shrink-0">
+          DB
+        </div>
+        <div class="truncate">
+          <div class="text-sm font-bold tracking-tight truncate">System Design Prep</div>
+          <div class="text-xs text-slate-500 dark:text-slate-400 truncate">Database Normalization Guide</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Mobile Menu Button -->
+        <button id="mobileTocBtn" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/></svg>
+          Contents
+        </button>
+
+        <!-- Dark / Light Mode Toggle -->
+        <button id="themeToggle" type="button" aria-label="Toggle Dark Mode" class="inline-flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+          <svg id="sunIcon" class="w-4 h-4 text-amber-500 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m8.66-9h-1M4.34 12h-1m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M12 8a4 4 0 100 8 4 4 0 000-8z"/></svg>
+          <svg id="moonIcon" class="w-4 h-4 text-slate-600 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          <span class="hidden sm:inline" id="themeLabel">Dark</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Table of Contents Drawer -->
+  <div id="mobileTocDrawer" class="fixed inset-0 z-50 hidden lg:hidden">
+    <div id="mobileTocBackdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+    <div class="fixed right-0 top-0 bottom-0 w-72 max-w-[85vw] bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 p-5 overflow-y-auto shadow-xl">
+      <div class="flex items-center justify-between mb-4">
+        <span class="text-sm font-bold">On this page</span>
+        <button id="closeMobileToc" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <nav class="space-y-1 text-sm" id="mobileTocNav"></nav>
+    </div>
+  </div>
+
+  <!-- Main Layout Container -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12 flex gap-10">
+
+    <!-- Sticky Sidebar Table of Contents (Desktop) -->
+    <aside class="hidden lg:block w-64 shrink-0">
+      <div class="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pr-2">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-3 px-3">On this page</div>
+        <nav class="space-y-0.5 text-sm border-l border-slate-200 dark:border-slate-800" id="desktopTocNav">
+          <a href="#situation" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">1. Imagine this situation</a>
+          <a href="#why-bad" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">2. Why redundancy is bad</a>
+          <a href="#what-is" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">3. What is Normalization?</a>
+          <a href="#real-life" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">4. Real Life Example</a>
+          <a href="#four-reasons" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">5. Four Major Reasons</a>
+          <a href="#anomalies" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">6. The Three Anomalies</a>
+          <a href="#how-it-solves" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">7. How It Solves It</a>
+          <a href="#lego-blocks" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">8. Think of Lego Blocks</a>
+          <a href="#simple-rule" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">9. Simple Rule</a>
+          <a href="#interview-def" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">10. Interview Definition</a>
+          <a href="#system-design" class="toc-link block pl-3 py-1.5 -ml-px border-l-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition">11. System Design Trade-off</a>
+        </nav>
+
+        <!-- Color Legend -->
+        <div class="mt-8 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+          <div class="font-semibold text-slate-700 dark:text-slate-200 mb-1">Color Guide</div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+            <span class="text-slate-600 dark:text-slate-400">Bad / Unnormalized</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <span class="text-slate-600 dark:text-slate-400">Redundant Data</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <span class="text-slate-600 dark:text-slate-400">Good / Normalized</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 min-w-0 max-w-3xl space-y-14">
+
+      <!-- Hero Section -->
+      <section class="space-y-4 pb-8 border-b border-slate-200 dark:border-slate-800">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/70">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-600 dark:bg-blue-400"></span>
+          System Design Interviews
+        </div>
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+          Normalization for System Design Interviews
+        </h1>
+        <p class="text-lg sm:text-xl text-slate-600 dark:text-slate-400 leading-relaxed">
+          Let's understand Normalization in a way that actually makes sense, not like textbook definitions.
+        </p>
+      </section>
+
+      <!-- Section 1: Imagine this situation -->
+      <section id="situation" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">1</span>
+          <h2 class="text-2xl font-bold tracking-tight">Imagine this situation</h2>
+        </div>
+
+        <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+          Suppose you're creating a database for a college. Without thinking much, you create one table like this:
+        </p>
+
+        <!-- Interactive Toolbar for College Table -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="toggleRedundancyBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+              Highlight Redundancy
+            </button>
+            <button id="simulateUpdateBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-xs transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Simulate Phone Update
+            </button>
+            <button id="resetTableBtn" type="button" class="hidden inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+              Reset
+            </button>
+          </div>
+          <span id="tableStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300 border border-red-200 dark:border-red-800">
+            Unnormalized Table
+          </span>
+        </div>
+
+        <!-- Dynamic Feedback Banner -->
+        <div id="tableDemoAlert" class="hidden rounded-xl p-3.5 text-sm border transition-all"></div>
+
+        <!-- College Table -->
+        <div class="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr class="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                <th class="px-4 py-3">StudentID</th>
+                <th class="px-4 py-3">StudentName</th>
+                <th class="px-4 py-3">Department</th>
+                <th class="px-4 py-3">HOD</th>
+                <th class="px-4 py-3">HOD Phone</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 font-mono text-xs sm:text-sm">
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-semibold">101</td>
+                <td class="px-4 py-3 font-sans">Aditya</td>
+                <td class="px-4 py-3 font-sans cs-cell">Computer Science</td>
+                <td class="px-4 py-3 font-sans rahul-cell">Rahul</td>
+                <td class="px-4 py-3 phone-cell" data-student="aditya">999111</td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-semibold">102</td>
+                <td class="px-4 py-3 font-sans">Rohit</td>
+                <td class="px-4 py-3 font-sans cs-cell">Computer Science</td>
+                <td class="px-4 py-3 font-sans rahul-cell">Rahul</td>
+                <td class="px-4 py-3 phone-cell" data-student="rohit">999111</td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-semibold">103</td>
+                <td class="px-4 py-3 font-sans">Amit</td>
+                <td class="px-4 py-3 font-sans">Mechanical</td>
+                <td class="px-4 py-3 font-sans">Suresh</td>
+                <td class="px-4 py-3">888222</td>
+              </tr>
+              <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                <td class="px-4 py-3 font-semibold">104</td>
+                <td class="px-4 py-3 font-sans">Karan</td>
+                <td class="px-4 py-3 font-sans cs-cell">Computer Science</td>
+                <td class="px-4 py-3 font-sans rahul-cell">Rahul</td>
+                <td class="px-4 py-3 phone-cell" data-student="karan">999111</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-sm text-amber-950 dark:text-amber-100 leading-relaxed">
+          Rahul's information, phone number, and department are repeated <strong>three times</strong>. This repeated data is called <strong class="underline decoration-amber-500 decoration-2 underline-offset-2">redundancy</strong>.
+        </div>
+      </section>
+
+      <!-- Section 2: Why is redundancy bad? -->
+      <section id="why-bad" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300 text-xs font-bold">2</span>
+          <h2 class="text-2xl font-bold tracking-tight">Why is redundancy bad?</h2>
+        </div>
+
+        <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+          Imagine Rahul changes his phone number:
+          <span class="inline-flex items-center gap-1.5 mx-1 font-mono text-xs sm:text-sm">
+            <span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 line-through text-slate-500">999111</span>
+            <span>→</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold">777333</span>
+          </span>
+          Now you have to update every row:
+        </p>
+
+        <div class="overflow-x-auto rounded-2xl border border-red-200 dark:border-red-900/70 bg-white dark:bg-slate-900 shadow-xs">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead>
+              <tr class="bg-red-50/80 dark:bg-red-950/40 border-b border-red-200 dark:border-red-900/60 text-xs font-semibold uppercase tracking-wider text-red-800 dark:text-red-200">
+                <th class="px-4 py-3">Student</th>
+                <th class="px-4 py-3">Phone</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              <tr>
+                <td class="px-4 py-3">Aditya</td>
+                <td class="px-4 py-3 font-mono text-emerald-700 dark:text-emerald-400 font-semibold">777333</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3">Rohit</td>
+                <td class="px-4 py-3 font-mono text-emerald-700 dark:text-emerald-400 font-semibold">777333</td>
+              </tr>
+              <tr class="bg-red-50/70 dark:bg-red-950/30">
+                <td class="px-4 py-3 font-semibold text-red-800 dark:text-red-200">Karan</td>
+                <td class="px-4 py-3 font-mono font-bold text-red-700 dark:text-red-300">
+                  999111 <span class="font-sans font-medium text-xs ml-2 px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/60 text-red-700 dark:text-red-200">← Forgot to update</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+          Now the database has <strong>two phone numbers</strong> for the same HOD. Which one is correct? Nobody knows. This is called <strong class="text-red-600 dark:text-red-400">Data Inconsistency</strong>.
+        </p>
+      </section>
+
+      <!-- Section 3: So what is Normalization? -->
+      <section id="what-is" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-xs font-bold">3</span>
+          <h2 class="text-2xl font-bold tracking-tight">So what is Normalization?</h2>
+        </div>
+
+        <blockquote class="p-6 rounded-2xl bg-gradient-to-br from-blue-50 to-emerald-50/60 dark:from-blue-950/40 dark:to-emerald-950/30 border-l-4 border-emerald-500 shadow-xs space-y-3">
+          <p class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-snug">
+            Organizing the database in such a way that duplicate data is minimized.
+          </p>
+          <p class="text-sm text-slate-600 dark:text-slate-300">
+            Or even simpler: <strong class="text-emerald-700 dark:text-emerald-300 text-base">Store one piece of information only once.</strong>
+          </p>
+        </blockquote>
+      </section>
+
+      <!-- Section 4: Real Life Example (Phone Contacts) -->
+      <section id="real-life" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">4</span>
+          <h2 class="text-2xl font-bold tracking-tight">Real Life Example (Phone Contacts)</h2>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-5">
+          <!-- Without Normalization -->
+          <div class="rounded-2xl border border-red-200 dark:border-red-900/70 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-red-700 dark:text-red-400">Without normalization</h3>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300">Redundant</span>
+            </div>
+            <div class="space-y-2.5 font-mono text-xs text-slate-700 dark:text-slate-300">
+              <div class="p-3 rounded-xl bg-red-50/60 dark:bg-red-950/20 border border-red-100 dark:border-red-900/50">
+                <div><strong>Friend:</strong> Name: Rahul</div>
+                <div>Company: <span class="text-amber-600 dark:text-amber-400 font-semibold">Oracle</span></div>
+                <div>Company Address: <span class="text-amber-600 dark:text-amber-400 font-semibold">Bangalore</span></div>
+              </div>
+              <div class="p-3 rounded-xl bg-red-50/60 dark:bg-red-950/20 border border-red-100 dark:border-red-900/50">
+                <div><strong>Friend:</strong> Name: Amit</div>
+                <div>Company: <span class="text-amber-600 dark:text-amber-400 font-semibold">Oracle</span></div>
+                <div>Company Address: <span class="text-amber-600 dark:text-amber-400 font-semibold">Bangalore</span></div>
+              </div>
+              <div class="p-3 rounded-xl bg-red-50/60 dark:bg-red-950/20 border border-red-100 dark:border-red-900/50">
+                <div><strong>Friend:</strong> Name: Mohit</div>
+                <div>Company: <span class="text-amber-600 dark:text-amber-400 font-semibold">Oracle</span></div>
+                <div>Company Address: <span class="text-amber-600 dark:text-amber-400 font-semibold">Bangalore</span></div>
+              </div>
+            </div>
+            <p class="text-xs text-red-600 dark:text-red-400 font-medium">(Oracle address is written 100 times.)</p>
+          </div>
+
+          <!-- Instead (Normalized) -->
+          <div class="rounded-2xl border border-emerald-200 dark:border-emerald-900/70 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-emerald-700 dark:text-emerald-400">Instead (Normalized)</h3>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">Clean</span>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Company Table</div>
+              <div class="overflow-hidden rounded-xl border border-emerald-200/80 dark:border-emerald-900/60">
+                <table class="w-full text-left text-xs font-mono">
+                  <thead class="bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200">
+                    <tr><th class="px-3 py-2">CompanyID</th><th class="px-3 py-2">Company</th><th class="px-3 py-2">Address</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr class="border-t border-emerald-100 dark:border-emerald-900/40">
+                      <td class="px-3 py-2 font-bold text-blue-600 dark:text-blue-400">1</td>
+                      <td class="px-3 py-2">Oracle</td>
+                      <td class="px-3 py-2">Bangalore</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Friend Table</div>
+              <div class="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+                <table class="w-full text-left text-xs font-mono">
+                  <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                    <tr><th class="px-3 py-2">Friend</th><th class="px-3 py-2">CompanyID</th></tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tr><td class="px-3 py-2 font-sans">Rahul</td><td class="px-3 py-2 font-bold text-blue-600 dark:text-blue-400">1</td></tr>
+                    <tr><td class="px-3 py-2 font-sans">Amit</td><td class="px-3 py-2 font-bold text-blue-600 dark:text-blue-400">1</td></tr>
+                    <tr><td class="px-3 py-2 font-sans">Mohit</td><td class="px-3 py-2 font-bold text-blue-600 dark:text-blue-400">1</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <p class="text-xs text-emerald-700 dark:text-emerald-400 font-medium">Now Oracle address exists only once.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 5: Why do we need Normalization? -->
+      <section id="four-reasons" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">5</span>
+          <h2 class="text-2xl font-bold tracking-tight">Why do we need Normalization?</h2>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 hover:border-blue-300 dark:hover:border-blue-800 transition">
+            <div class="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Reason 01</div>
+            <h3 class="font-bold text-lg">Reduce Duplicate Data</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Instead of writing Oracle 5000 times, store it once. Less storage. Cleaner database.
+            </p>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 hover:border-emerald-300 dark:hover:border-emerald-800 transition">
+            <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Reason 02</div>
+            <h3 class="font-bold text-lg">Prevent Update Problems</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Oracle shifts from Bangalore to Hyderabad. Without normalization: need to update 5000 rows, one missed row → wrong data. After normalization: just update Company Table (<span class="font-mono text-xs bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded">Oracle → Hyderabad</span>). Done.
+            </p>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 hover:border-amber-300 dark:hover:border-amber-800 transition">
+            <div class="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Reason 03</div>
+            <h3 class="font-bold text-lg">Prevent Insert Problems</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Suppose a new department is created with no students yet. Without normalization: cannot insert Department, HOD, Phone because <code class="font-mono text-xs">StudentID</code> is required. After normalization: Department has its own table, insert independently.
+            </p>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 hover:border-red-300 dark:hover:border-red-800 transition">
+            <div class="text-xs font-bold text-red-600 dark:text-red-400 uppercase tracking-wider">Reason 04</div>
+            <h3 class="font-bold text-lg">Prevent Delete Problems</h3>
+            <p class="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+              Amit (103) is the only student in Mechanical.
+            </p>
+            <code class="block text-[11px] font-mono bg-slate-100 dark:bg-slate-950 p-2 rounded-lg text-red-600 dark:text-red-400 border border-slate-200 dark:border-slate-800">
+              DELETE FROM Student WHERE StudentID=103;
+            </code>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Oops! Department info is gone too. Normalization prevents this.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 6: The Three Famous Problems (Interactive Accordion Cards) -->
+      <section id="anomalies" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300 text-xs font-bold">6</span>
+          <h2 class="text-2xl font-bold tracking-tight">The Three Famous Problems (Anomalies)</h2>
+        </div>
+
+        <p class="text-sm text-slate-500 dark:text-slate-400">Click each anomaly card to expand its visual demo.</p>
+
+        <div class="space-y-3" id="anomalyAccordion">
+          <!-- Update Anomaly -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+            <button type="button" class="anomaly-trigger w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 flex items-center justify-center font-bold text-sm">U</span>
+                <div>
+                  <h3 class="font-bold text-slate-900 dark:text-white">Update Anomaly</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Changing one fact requires updating many rows.</p>
+                </div>
+              </div>
+              <svg class="anomaly-chevron w-5 h-5 text-slate-400 transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="anomaly-content px-5 pb-5 pt-1 border-t border-slate-100 dark:border-slate-800 text-sm space-y-3">
+              <p class="text-slate-600 dark:text-slate-300">Changing one fact requires updating many rows (e.g., Oracle address changes, update 1000 records, miss one → wrong data).</p>
+              <div class="flex flex-wrap items-center gap-2 font-mono text-xs bg-amber-50 dark:bg-amber-950/30 p-3 rounded-xl border border-amber-200/70 dark:border-amber-800/60">
+                <span class="px-2 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">1000 records</span>
+                <span>→</span>
+                <span class="px-2 py-1 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">999 updated</span>
+                <span>+</span>
+                <span class="px-2 py-1 rounded bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300 font-bold">1 missed = Wrong Data</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Insert Anomaly -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+            <button type="button" class="anomaly-trigger w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-sm">I</span>
+                <div>
+                  <h3 class="font-bold text-slate-900 dark:text-white">Insert Anomaly</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Cannot insert one piece of information because another doesn't exist.</p>
+                </div>
+              </div>
+              <svg class="anomaly-chevron w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="anomaly-content hidden px-5 pb-5 pt-1 border-t border-slate-100 dark:border-slate-800 text-sm space-y-3">
+              <p class="text-slate-600 dark:text-slate-300">Cannot insert one piece of information because another doesn't exist (e.g., cannot add a new department until a student joins).</p>
+              <div class="font-mono text-xs bg-blue-50 dark:bg-blue-950/30 p-3 rounded-xl border border-blue-200/70 dark:border-blue-800/60 text-blue-900 dark:text-blue-200">
+                INSERT (NULL, NULL, 'AI Dept', 'Dr. Rao', '555000') → <span class="text-red-600 dark:text-red-400 font-bold">ERROR: StudentID cannot be NULL</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Delete Anomaly -->
+          <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+            <button type="button" class="anomaly-trigger w-full px-5 py-4 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 flex items-center justify-center font-bold text-sm">D</span>
+                <div>
+                  <h3 class="font-bold text-slate-900 dark:text-white">Delete Anomaly</h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Deleting one row accidentally deletes useful information.</p>
+                </div>
+              </div>
+              <svg class="anomaly-chevron w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="anomaly-content hidden px-5 pb-5 pt-1 border-t border-slate-100 dark:border-slate-800 text-sm space-y-3">
+              <p class="text-slate-600 dark:text-slate-300">Deleting one row accidentally deletes useful information (e.g., deleting the last employee removes company information).</p>
+              <div class="font-mono text-xs bg-red-50 dark:bg-red-950/30 p-3 rounded-xl border border-red-200/70 dark:border-red-800/60 text-red-900 dark:text-red-200">
+                DELETE last employee → <span class="font-bold">Company record is lost forever</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 7: How Normalization Solves It (Interactive Tabs) -->
+      <section id="how-it-solves" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-xs font-bold">7</span>
+          <h2 class="text-2xl font-bold tracking-tight">How Normalization Solves It</h2>
+        </div>
+
+        <!-- Tabs -->
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800">
+          <button id="tabBefore" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer bg-white dark:bg-slate-900 text-red-600 dark:text-red-400 shadow-xs">
+            Before Normalization
+          </button>
+          <button id="tabAfter" type="button" class="px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">
+            After Normalization
+          </button>
+        </div>
+
+        <!-- Before Panel -->
+        <div id="panelBefore" class="rounded-2xl border border-red-200 dark:border-red-900/60 bg-white dark:bg-slate-900 p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-red-600 dark:text-red-400">One Giant Student Table</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-red-50 dark:bg-red-950 text-red-600 dark:text-red-300">Mixed Responsibilities</span>
+          </div>
+          <div class="p-4 rounded-xl bg-red-50/50 dark:bg-red-950/20 border border-dashed border-red-300 dark:border-red-800 font-mono text-xs sm:text-sm space-y-1.5">
+            <div class="font-bold text-slate-900 dark:text-white">Student</div>
+            <div class="text-slate-600 dark:text-slate-300">Student, Department, HOD, Phone</div>
+          </div>
+        </div>
+
+        <!-- After Panel -->
+        <div id="panelAfter" class="hidden rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-slate-900 p-5 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Split into Two Focused Tables</span>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-300">Linked via Foreign Key: DepartmentID</span>
+          </div>
+
+          <div class="grid sm:grid-cols-2 gap-4 items-start">
+            <div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+              <div class="px-3.5 py-2 bg-slate-100 dark:bg-slate-800 font-bold text-xs uppercase tracking-wider">Student Table</div>
+              <ul class="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-xs">
+                <li class="px-3.5 py-2.5 flex justify-between"><span>StudentID</span><span class="text-slate-400">PK</span></li>
+                <li class="px-3.5 py-2.5"><span>Name</span></li>
+                <li class="px-3.5 py-2.5 flex justify-between bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-semibold">
+                  <span>DepartmentID</span><span>FK →</span>
+                </li>
+              </ul>
+            </div>
+
+            <div class="rounded-xl border border-emerald-200 dark:border-emerald-800 overflow-hidden">
+              <div class="px-3.5 py-2 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 font-bold text-xs uppercase tracking-wider">Department Table</div>
+              <ul class="divide-y divide-emerald-100 dark:divide-emerald-900/50 font-mono text-xs">
+                <li class="px-3.5 py-2.5 flex justify-between bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-semibold">
+                  <span>DepartmentID</span><span>PK</span>
+                </li>
+                <li class="px-3.5 py-2.5"><span>DepartmentName</span></li>
+                <li class="px-3.5 py-2.5"><span>HOD</span></li>
+                <li class="px-3.5 py-2.5"><span>Phone</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <p class="text-sm text-slate-600 dark:text-slate-300">
+            Now <strong>Student</strong> knows only <code class="font-mono text-xs text-blue-600 dark:text-blue-400 font-semibold">DepartmentID</code>. <strong>Department</strong> knows <strong>HOD</strong>. Much cleaner.
+          </p>
+        </div>
+      </section>
+
+      <!-- Section 8: Think of Lego Blocks -->
+      <section id="lego-blocks" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">8</span>
+          <h2 class="text-2xl font-bold tracking-tight">Think of Lego Blocks 🧱</h2>
+        </div>
+
+        <div class="grid sm:grid-cols-2 gap-4 items-center">
+          <div class="p-4 rounded-2xl bg-red-50/70 dark:bg-red-950/20 border border-red-200 dark:border-red-900/50 space-y-2">
+            <div class="text-xs font-bold text-red-700 dark:text-red-400 uppercase tracking-wider">Instead of one giant block</div>
+            <div class="font-mono text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
+              Student, Department, Professor, Building, Phone, Subjects, Fees, Library, Hostel
+            </div>
+          </div>
+          <div class="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 space-y-2.5">
+            <div class="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wider">Split into small pieces</div>
+            <div class="flex flex-wrap gap-2 text-xs font-mono font-semibold">
+              <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 shadow-2xs">Student</span>
+              <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-700 shadow-2xs">Department</span>
+              <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 shadow-2xs">Professor</span>
+              <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-purple-300 dark:border-purple-700 shadow-2xs">Building</span>
+              <span class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-pink-300 dark:border-pink-700 shadow-2xs">Subject</span>
+            </div>
+          </div>
+        </div>
+        <p class="text-sm text-slate-600 dark:text-slate-300">Each table has <strong>one responsibility</strong>.</p>
+      </section>
+
+      <!-- Section 9: Simple Rule -->
+      <section id="simple-rule" class="scroll-mt-24 space-y-4">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">9</span>
+          <h2 class="text-2xl font-bold tracking-tight">Simple Rule</h2>
+        </div>
+
+        <div class="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="space-y-1">
+            <p class="text-sm text-slate-600 dark:text-slate-300">
+              Whenever you see <code class="font-mono text-xs bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 px-1.5 py-0.5 rounded">Same value</code> repeated over and over, ask yourself:
+            </p>
+            <p class="text-lg font-bold text-slate-900 dark:text-white">"Can I store this only once?"</p>
+            <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">If yes, normalization is probably needed.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 10: Interview Definition -->
+      <section id="interview-def" class="scroll-mt-24 space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 text-xs font-bold">10</span>
+            <h2 class="text-2xl font-bold tracking-tight">Interview Definition (Easy)</h2>
+          </div>
+          <button id="copyDefBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span id="copyDefLabel">Copy Interview Definition</span>
+          </button>
+        </div>
+
+        <blockquote id="interviewDefText" class="p-6 rounded-2xl bg-slate-900 text-white dark:bg-slate-800/90 border border-slate-700/60 shadow-sm text-base sm:text-lg font-medium leading-relaxed">
+          Normalization is the process of organizing data into multiple related tables to reduce redundancy and eliminate update, insert, and delete anomalies while maintaining data integrity.
+        </blockquote>
+      </section>
+
+      <!-- Section 11: System Design Trade-off -->
+      <section id="system-design" class="scroll-mt-24 space-y-5">
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-xs font-bold">11</span>
+          <h2 class="text-2xl font-bold tracking-tight">One Important Thing for System Design</h2>
+        </div>
+
+        <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+          In real-world systems (Google, Amazon, trading systems, etc.), <strong>highly normalized databases are common for transactional (OLTP) systems</strong> because they keep data accurate.
+        </p>
+        <p class="text-slate-600 dark:text-slate-300 leading-relaxed">
+          However, when read performance becomes critical, engineers sometimes intentionally <strong>denormalize</strong> data—keeping some duplicate information—to avoid expensive joins and make reads faster. This is a trade-off between <strong>data consistency</strong> and <strong>query performance</strong>.
+        </p>
+
+        <!-- Clean Visual Comparison -->
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div class="p-5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-900/60 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">OLTP / Write-Safe</div>
+            <h3 class="text-lg font-bold">Normalization</h3>
+            <p class="text-sm text-slate-700 dark:text-slate-300">
+              Less duplication, better consistency, more joins.
+            </p>
+          </div>
+
+          <div class="p-5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/25 border border-blue-200 dark:border-blue-900/60 space-y-2">
+            <div class="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">Read-Heavy / Fast Queries</div>
+            <h3 class="text-lg font-bold">Denormalization</h3>
+            <p class="text-sm text-slate-700 dark:text-slate-300">
+              Some duplication, faster reads, fewer joins.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Next Step Teaser Banner -->
+      <section class="p-6 rounded-2xl bg-gradient-to-r from-blue-600 to-emerald-600 text-white shadow-md">
+        <div class="text-xs font-bold uppercase tracking-wider text-blue-100 mb-1">Next Step</div>
+        <p class="text-base sm:text-lg font-medium leading-relaxed">
+          In the next step, we'll explore <strong>1NF, 2NF, 3NF, and BCNF</strong> using the same college example, so they become intuitive rather than something to memorize.
+        </p>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // --- Theme Toggle (Dark / Light Mode) ---
+    const themeToggle = document.getElementById('themeToggle');
+    const themeLabel = document.getElementById('themeLabel');
+    const htmlEl = document.documentElement;
+
+    function applyTheme(theme) {
+      if (theme === 'dark') {
+        htmlEl.classList.add('dark');
+        themeLabel.textContent = 'Light';
+      } else {
+        htmlEl.classList.remove('dark');
+        themeLabel.textContent = 'Dark';
+      }
+    }
+
+    const savedTheme = localStorage.getItem('norm-theme') || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    applyTheme(savedTheme);
+
+    themeToggle.addEventListener('click', () => {
+      const next = htmlEl.classList.contains('dark') ? 'light' : 'dark';
+      localStorage.setItem('norm-theme', next);
+      applyTheme(next);
+    });
+
+    // --- Mobile TOC Drawer ---
+    const mobileTocBtn = document.getElementById('mobileTocBtn');
+    const mobileTocDrawer = document.getElementById('mobileTocDrawer');
+    const closeMobileToc = document.getElementById('closeMobileToc');
+    const mobileTocBackdrop = document.getElementById('mobileTocBackdrop');
+    const desktopTocNav = document.getElementById('desktopTocNav');
+    const mobileTocNav = document.getElementById('mobileTocNav');
+
+    mobileTocNav.innerHTML = desktopTocNav.innerHTML;
+    mobileTocNav.querySelectorAll('a').forEach(a => {
+      a.className = 'block py-2 px-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800';
+      a.addEventListener('click', () => mobileTocDrawer.classList.add('hidden'));
+    });
+
+    mobileTocBtn.addEventListener('click', () => mobileTocDrawer.classList.remove('hidden'));
+    closeMobileToc.addEventListener('click', () => mobileTocDrawer.classList.add('hidden'));
+    mobileTocBackdrop.addEventListener('click', () => mobileTocDrawer.classList.add('hidden'));
+
+    // --- Interactive College Table: Highlight Redundancy & Simulate Phone Update ---
+    const toggleRedundancyBtn = document.getElementById('toggleRedundancyBtn');
+    const simulateUpdateBtn = document.getElementById('simulateUpdateBtn');
+    const resetTableBtn = document.getElementById('resetTableBtn');
+    const tableDemoAlert = document.getElementById('tableDemoAlert');
+    const tableStatusBadge = document.getElementById('tableStatusBadge');
+
+    let redundancyActive = false;
+
+    function clearTableHighlights() {
+      document.querySelectorAll('.cs-cell, .rahul-cell, .phone-cell').forEach(el => {
+        el.classList.remove('highlight-redundant', 'highlight-inconsistent', 'highlight-updated');
+      });
+      document.querySelectorAll('.phone-cell').forEach(el => {
+        el.textContent = '999111';
+      });
+      tableDemoAlert.classList.add('hidden');
+      resetTableBtn.classList.add('hidden');
+      redundancyActive = false;
+      tableStatusBadge.textContent = 'Unnormalized Table';
+      tableStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300 border border-red-200 dark:border-red-800';
+    }
+
+    toggleRedundancyBtn.addEventListener('click', () => {
+      const willActivate = !redundancyActive;
+      clearTableHighlights();
+      if (willActivate) {
+        redundancyActive = true;
+        document.querySelectorAll('.cs-cell, .rahul-cell, .phone-cell').forEach(el => {
+          el.classList.add('highlight-redundant');
+        });
+        tableDemoAlert.innerHTML = '<strong>Redundancy highlighted:</strong> "Computer Science", "Rahul", and "999111" are each repeated 3 times in the same table.';
+        tableDemoAlert.className = 'rounded-xl p-3.5 text-sm border bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200';
+        resetTableBtn.classList.remove('hidden');
+      }
+    });
+
+    simulateUpdateBtn.addEventListener('click', () => {
+      clearTableHighlights();
+      const aditya = document.querySelector('[data-student="aditya"]');
+      const rohit = document.querySelector('[data-student="rohit"]');
+      const karan = document.querySelector('[data-student="karan"]');
+
+      aditya.textContent = '777333';
+      aditya.classList.add('highlight-updated');
+      rohit.textContent = '777333';
+      rohit.classList.add('highlight-updated');
+      karan.textContent = '999111 ⚠';
+      karan.classList.add('highlight-inconsistent');
+
+      tableDemoAlert.innerHTML = '<strong>Data Inconsistency!</strong> Aditya & Rohit were updated to <code>777333</code>, but Karan was accidentally left at <code>999111</code>. Which phone number is correct?';
+      tableDemoAlert.className = 'rounded-xl p-3.5 text-sm border bg-red-50 border-red-200 text-red-900 dark:bg-red-950/40 dark:border-red-800 dark:text-red-200';
+      tableStatusBadge.textContent = 'Inconsistent Data!';
+      tableStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-600 text-white';
+      resetTableBtn.classList.remove('hidden');
+    });
+
+    resetTableBtn.addEventListener('click', clearTableHighlights);
+
+    // --- Interactive Tabs: Before vs After Normalization ---
+    const tabBefore = document.getElementById('tabBefore');
+    const tabAfter = document.getElementById('tabAfter');
+    const panelBefore = document.getElementById('panelBefore');
+    const panelAfter = document.getElementById('panelAfter');
+
+    tabBefore.addEventListener('click', () => {
+      panelBefore.classList.remove('hidden');
+      panelAfter.classList.add('hidden');
+      tabBefore.className = 'px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer bg-white dark:bg-slate-900 text-red-600 dark:text-red-400 shadow-xs';
+      tabAfter.className = 'px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+    });
+
+    tabAfter.addEventListener('click', () => {
+      panelAfter.classList.remove('hidden');
+      panelBefore.classList.add('hidden');
+      tabAfter.className = 'px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer bg-white dark:bg-slate-900 text-emerald-600 dark:text-emerald-400 shadow-xs';
+      tabBefore.className = 'px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+    });
+
+    // --- Expandable Anomaly Accordion Cards ---
+    document.querySelectorAll('.anomaly-trigger').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const content = btn.nextElementSibling;
+        const chevron = btn.querySelector('.anomaly-chevron');
+        content.classList.toggle('hidden');
+        chevron.classList.toggle('rotate-180');
+      });
+    });
+
+    // --- Copy Interview Definition Button ---
+    const copyDefBtn = document.getElementById('copyDefBtn');
+    const copyDefLabel = document.getElementById('copyDefLabel');
+    const interviewDefText = document.getElementById('interviewDefText');
+
+    copyDefBtn.addEventListener('click', () => {
+      const text = interviewDefText.innerText.trim();
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        copyDefLabel.textContent = 'Copied!';
+        setTimeout(() => {
+          copyDefLabel.textContent = 'Copy Interview Definition';
+        }, 2000);
+      } catch (e) {
+        copyDefLabel.textContent = 'Press Ctrl+C';
+      }
+      document.body.removeChild(textarea);
+    });
+
+    // --- Scroll Spy for Active TOC Link ---
+    const sections = document.querySelectorAll('main section[id]');
+    const tocLinks = document.querySelectorAll('#desktopTocNav .toc-link');
+
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(sec => {
+        const top = sec.getBoundingClientRect().top;
+        if (top <= 140) current = sec.getAttribute('id');
+      });
+      tocLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === `#${current}`) {
+          link.classList.add('active');
+        }
+      });
+    }, { passive: true });
+  </script>
+</body>
+</html>
