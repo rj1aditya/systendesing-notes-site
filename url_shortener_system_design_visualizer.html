@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Shortener System Design — Interactive Interview Guide</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar and subtle animations */
+    body { font-family: 'Inter', sans-serif; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Animated packet movement along SVG paths */
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -24; }
+    }
+    .flow-line {
+      stroke-dasharray: 6 6;
+      animation: dashFlow 1s linear infinite;
+    }
+    .flow-line-slow {
+      stroke-dasharray: 5 7;
+      animation: dashFlow 1.8s linear infinite;
+    }
+    .flow-line-fast {
+      stroke-dasharray: 4 4;
+      animation: dashFlow 0.6s linear infinite;
+    }
+
+    /* Reading progress bar */
+    #progress-bar {
+      transition: width 0.1s ease-out;
+    }
+
+    /* Subtle pulse for active nodes */
+    @keyframes softPulse {
+      0%, 100% { filter: drop-shadow(0 0 0px rgba(99,102,241,0)); }
+      50% { filter: drop-shadow(0 0 8px rgba(99,102,241,0.45)); }
+    }
+    .active-node {
+      animation: softPulse 2.4s ease-in-out infinite;
+    }
+
+    /* Smooth card transitions */
+    .stage-tab.active {
+      background-color: #4f46e5;
+      color: #ffffff;
+      border-color: #4f46e5;
+    }
+    .dark .stage-tab.active {
+      background-color: #6366f1;
+      color: #ffffff;
+      border-color: #6366f1;
+    }
+
+    /* Glassy header */
+    .glass-nav {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* Custom range slider */
+    input[type="range"] {
+      accent-color: #4f46e5;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
+
+  <!-- Reading Progress Bar -->
+  <div class="fixed top-0 left-0 w-full h-1 z-50 bg-transparent">
+    <div id="progress-bar" class="h-full bg-gradient-to-r from-indigo-500 via-emerald-500 to-amber-500 w-0"></div>
+  </div>
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 glass-nav bg-white/85 dark:bg-slate-950/85 border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0">
+          URL
+        </div>
+        <div class="truncate">
+          <div class="font-bold text-sm sm:text-base tracking-tight truncate">URL Shortener System Design</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Interactive Study Guide &bull; TinyURL / Bitly</div>
+        </div>
+      </div>
+
+      <!-- Desktop Anchor Links -->
+      <nav class="hidden lg:flex items-center gap-1 text-xs font-medium">
+        <a href="#requirements" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Requirements</a>
+        <a href="#architecture" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Architecture</a>
+        <a href="#http-redirects" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">301 vs 302</a>
+        <a href="#base62" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Base62</a>
+        <a href="#snowflake" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Snowflake</a>
+        <a href="#sharding" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Sharding</a>
+        <a href="#nuances" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Bonus Topics</a>
+        <a href="#strategy" class="px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition">Strategy</a>
+      </nav>
+
+      <!-- Theme Toggle -->
+      <button id="theme-toggle" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-sm shrink-0 flex items-center gap-1.5" aria-label="Toggle dark mode">
+        <span id="theme-icon">🌙</span>
+        <span class="hidden sm:inline text-xs font-medium" id="theme-label">Dark</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-16 sm:space-y-20">
+
+    <!-- HERO SECTION -->
+    <section class="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-10 shadow-sm">
+      <div class="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-indigo-500/10 blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none"></div>
+
+      <div class="relative max-w-3xl space-y-4">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-500/30">
+          <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+          System Design Interview Masterclass &bull; Part 1 + Part 2
+        </div>
+        <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight">
+          Designing a Production-Scale <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-600 to-emerald-500 dark:from-indigo-400 dark:to-emerald-400">URL Shortener</span>
+        </h1>
+        <p class="text-slate-600 dark:text-slate-300 text-base sm:text-lg leading-relaxed">
+          Go from a simple single-server MVP to a globally distributed system handling <strong>5 billion redirects/day</strong>. Step through animated architectures, run live Base62 &amp; Snowflake simulations, and master the <em>Problem &rarr; Bottleneck &rarr; Solution &rarr; Trade-off</em> interview framework.
+        </p>
+        <div class="flex flex-wrap gap-3 pt-2">
+          <a href="#architecture" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition">
+            Explore Animated Architecture &darr;
+          </a>
+          <a href="#base62" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 font-semibold text-sm transition">
+            Try Live Simulators
+          </a>
+        </div>
+      </div>
+
+      <!-- Quick Metrics Ribbon -->
+      <div class="relative grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mt-8 pt-8 border-t border-slate-200 dark:border-slate-800">
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">V1 Write Traffic</div>
+          <div class="text-xl sm:text-2xl font-bold mt-1 mono text-indigo-600 dark:text-indigo-400">10M / day</div>
+          <div class="text-xs text-slate-500 mt-0.5">~115 writes/sec</div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">V1 Read Traffic</div>
+          <div class="text-xl sm:text-2xl font-bold mt-1 mono text-emerald-600 dark:text-emerald-400">100M / day</div>
+          <div class="text-xs text-slate-500 mt-0.5">~1,157 reads/sec (10:1)</div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Part 2 Scale (Peak)</div>
+          <div class="text-xl sm:text-2xl font-bold mt-1 mono text-amber-600 dark:text-amber-400">5B / day</div>
+          <div class="text-xs text-slate-500 mt-0.5">~57,870 redirects/sec</div>
+        </div>
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400">5-Year Storage (V1)</div>
+          <div class="text-xl sm:text-2xl font-bold mt-1 mono text-slate-800 dark:text-slate-100">~9.1 TB</div>
+          <div class="text-xs text-slate-500 mt-0.5">18.25B URLs &times; ~500 bytes</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. REQUIREMENTS & ESTIMATION -->
+    <section id="requirements" class="scroll-mt-24 space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Section 01</span>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Requirements &amp; Back-of-the-Envelope Math</h2>
+        </div>
+        <span class="text-xs px-2.5 py-1 rounded-full bg-slate-200/70 dark:bg-slate-800 font-medium text-slate-600 dark:text-slate-300 w-fit">Start every interview here</span>
+      </div>
+
+      <div class="grid md:grid-cols-3 gap-5">
+        <!-- Functional -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-indigo-100 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 flex items-center justify-center font-bold text-sm">F</span>
+            <h3 class="font-bold text-lg">Functional</h3>
+          </div>
+          <ul class="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
+            <li class="flex gap-2"><span class="text-emerald-500 font-bold">✓</span> Shorten a long URL into a unique short link.</li>
+            <li class="flex gap-2"><span class="text-emerald-500 font-bold">✓</span> Redirect short URL to the original long URL.</li>
+            <li class="flex gap-2"><span class="text-emerald-500 font-bold">✓</span> Store basic analytics (click count, timestamp, country, browser).</li>
+          </ul>
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">V1 Out of Scope / Assumptions</div>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">URLs never expire</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">No auth</span>
+              <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">No custom aliases</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Non-Functional -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-emerald-100 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 flex items-center justify-center font-bold text-sm">NF</span>
+            <h3 class="font-bold text-lg">Non-Functional</h3>
+          </div>
+          <ul class="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
+            <li class="flex gap-2"><span class="text-indigo-500 font-bold">&bull;</span> <strong>High Availability:</strong> Redirects must stay up (99.99%).</li>
+            <li class="flex gap-2"><span class="text-indigo-500 font-bold">&bull;</span> <strong>Low Latency:</strong> Redirect lookup &lt; 10–20ms.</li>
+            <li class="flex gap-2"><span class="text-indigo-500 font-bold">&bull;</span> <strong>Scalable &amp; Durable:</strong> Zero data loss for shortened links.</li>
+            <li class="flex gap-2"><span class="text-indigo-500 font-bold">&bull;</span> <strong>Read-Heavy:</strong> 10:1 read-to-write ratio.</li>
+          </ul>
+          <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300">
+            <strong>CAP Theorem Note:</strong> Prefer <strong>AP</strong> (Availability + Partition Tolerance) for redirects with eventual consistency on analytics.
+          </div>
+        </div>
+
+        <!-- Estimation Table -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300 flex items-center justify-center font-bold text-sm">#</span>
+            <h3 class="font-bold text-lg">Capacity Estimation</h3>
+          </div>
+          <div class="space-y-2 text-xs mono">
+            <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+              <span class="text-slate-500">V1 Writes/sec</span>
+              <span class="font-semibold">10M / 86,400 ≈ 115 RPS</span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+              <span class="text-slate-500">V1 Reads/sec</span>
+              <span class="font-semibold">100M / 86,400 ≈ 1,157 RPS</span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+              <span class="text-slate-500">V2 Writes/sec</span>
+              <span class="font-semibold">500M / 86,400 ≈ 5,787 RPS</span>
+            </div>
+            <div class="flex justify-between py-1.5 border-b border-slate-100 dark:border-slate-800">
+              <span class="text-slate-500">V2 Reads/sec</span>
+              <span class="font-semibold">5B / 86,400 ≈ 57,870 RPS</span>
+            </div>
+            <div class="flex justify-between py-1.5">
+              <span class="text-slate-500">5-Yr V1 Storage</span>
+              <span class="font-semibold text-emerald-600 dark:text-emerald-400">18.25B × 500B ≈ 9.1 TB</span>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500">Rule of thumb: 1 day = 86,400 seconds (~10<sup>5</sup> sec). Peak traffic is typically 2×–3× average RPS.</p>
+        </div>
+      </div>
+
+      <!-- SQL Schema -->
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <h4 class="font-bold text-sm">Initial SQL Database Schema</h4>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Why SQL? Simple relation, ACID guarantees, unique constraints, and fast indexed primary-key lookups.</p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs mono">
+          <span class="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30"><strong>id</strong> BIGINT PK</span>
+          <span class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><strong>long_url</strong> TEXT / VARCHAR</span>
+          <span class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"><strong>created_at</strong> TIMESTAMP</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. EVOLUTIONARY ARCHITECTURE STEPPER -->
+    <section id="architecture" class="scroll-mt-24 space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Section 02</span>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Evolutionary Architecture Visualizer</h2>
+          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Click each stage to watch the architecture evolve as traffic scales from MVP to 5 Billion redirects/day.</p>
+        </div>
+        <!-- Legend -->
+        <div class="flex flex-wrap items-center gap-3 text-xs font-medium">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-500 inline-block"></span> Read / Cache Hit</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-indigo-500 inline-block"></span> Write / DB Path</span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-amber-500 inline-block"></span> Async Analytics</span>
+        </div>
+      </div>
+
+      <!-- Stage Selector Buttons -->
+      <div class="flex flex-wrap gap-2" id="stage-tabs">
+        <button data-stage="1" class="stage-tab active px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-semibold transition hover:border-indigo-400">
+          1. Initial MVP
+        </button>
+        <button data-stage="2" class="stage-tab px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-semibold transition hover:border-indigo-400">
+          2. Read Replicas
+        </button>
+        <button data-stage="3" class="stage-tab px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-semibold transition hover:border-indigo-400">
+          3. Redis Cache
+        </button>
+        <button data-stage="4" class="stage-tab px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-semibold transition hover:border-indigo-400">
+          4. Kafka Analytics
+        </button>
+        <button data-stage="5" class="stage-tab px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-semibold transition hover:border-indigo-400">
+          5. Distributed Scale
+        </button>
+      </div>
+
+      <!-- Visualizer Container -->
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+        <!-- SVG Canvas -->
+        <div class="p-4 sm:p-6 bg-slate-50/70 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
+          <div id="arch-svg-wrapper" class="min-w-[680px] flex justify-center">
+            <!-- Dynamically rendered inline SVG -->
+          </div>
+        </div>
+
+        <!-- Stage Details Panel -->
+        <div id="stage-details" class="p-6 sm:p-8 grid md:grid-cols-3 gap-6">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. HTTP 301 VS 302 REDIRECTS -->
+    <section id="http-redirects" class="scroll-mt-24 space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Section 03</span>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">HTTP 301 vs. 302 Redirects</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">One of the most common URL Shortener interview traps. Choosing the wrong status code breaks your analytics pipeline.</p>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-5">
+        <!-- 301 Card -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="px-3 py-1 rounded-full text-xs font-bold mono bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">HTTP 301</span>
+            <span class="text-xs font-semibold text-slate-500">Moved Permanently</span>
+          </div>
+          <p class="text-sm text-slate-600 dark:text-slate-300">
+            Tells the browser that the short URL has <strong>permanently moved</strong> to the long URL. The browser caches this mapping locally and skips your server on future visits.
+          </p>
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs space-y-1.5">
+            <div class="flex justify-between"><span>Server Load</span><span class="font-bold text-emerald-600 dark:text-emerald-400">Lower (Browser Cached)</span></div>
+            <div class="flex justify-between"><span>Analytics Accuracy</span><span class="font-bold text-rose-600 dark:text-rose-400">Broken / Under-counted</span></div>
+            <div class="flex justify-between"><span>SEO Link Equity</span><span class="font-bold text-indigo-600 dark:text-indigo-400">Passes to destination</span></div>
+          </div>
+        </div>
+
+        <!-- 302 Card -->
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border-2 border-emerald-500/50 dark:border-emerald-500/40 p-6 space-y-4 relative overflow-hidden">
+          <div class="absolute top-0 right-0 bg-emerald-500 text-white text-[10px] font-bold px-3 py-0.5 rounded-bl-lg uppercase tracking-wider">Recommended for Analytics</div>
+          <div class="flex items-center justify-between">
+            <span class="px-3 py-1 rounded-full text-xs font-bold mono bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">HTTP 302</span>
+            <span class="text-xs font-semibold text-slate-500">Found (Temporary)</span>
+          </div>
+          <p class="text-sm text-slate-600 dark:text-slate-300">
+            Tells the browser that the URL is <strong>temporarily</strong> at the destination. The browser hits your server on <em>every click</em>, allowing accurate Kafka analytics tracking.
+          </p>
+          <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs space-y-1.5">
+            <div class="flex justify-between"><span>Server Load</span><span class="font-bold text-amber-600 dark:text-amber-400">Higher (Solved by Redis)</span></div>
+            <div class="flex justify-between"><span>Analytics Accuracy</span><span class="font-bold text-emerald-600 dark:text-emerald-400">100% Accurate Clicks</span></div>
+            <div class="flex justify-between"><span>Update Destination</span><span class="font-bold text-emerald-600 dark:text-emerald-400">Instant (Not Cached)</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Critical Note -->
+      <div class="rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-4 sm:p-5 flex gap-3 text-sm text-amber-900 dark:text-amber-200">
+        <span class="text-lg shrink-0">⚠️</span>
+        <div>
+          <strong>Important Correction / Nuance:</strong> If your requirement includes click analytics (Kafka consumer counting clicks, browser, and country), you <strong>must use HTTP 302</strong> (or 307). Using 301 means repeat clicks go straight from the user's browser cache to the destination site—your server never sees them!
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. BASE62 ENCODER / DECODER -->
+    <section id="base62" class="scroll-mt-24 space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Section 04</span>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">URL Generation &amp; Base62 Sandbox</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Convert a numeric ID into a compact alphanumeric short code using <code class="mono bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">0-9, a-z, A-Z</code>.</p>
+      </div>
+
+      <div class="grid lg:grid-cols-5 gap-6">
+        <!-- Interactive Tool -->
+        <div class="lg:col-span-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label for="b62-decimal" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Numeric ID (Decimal)</label>
+              <input id="b62-decimal" type="number" min="0" value="125" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 mono font-bold text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="space-y-1.5">
+              <label for="b62-string" class="text-xs font-semibold uppercase tracking-wider text-slate-500">Base62 Short Code</label>
+              <input id="b62-string" type="text" value="21" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 mono font-bold text-lg text-indigo-600 dark:text-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span class="text-slate-500 self-center mr-1">Try presets:</span>
+            <button onclick="setBase62Demo(125)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 mono transition">125</button>
+            <button onclick="setBase62Demo(84567291)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 mono transition">84567291</button>
+            <button onclick="setBase62Demo(3521614606207)" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 mono transition">Max 7-char (62⁷-1)</button>
+          </div>
+
+          <!-- Preview URL & Step-by-Step Math -->
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-slate-500">Generated Short URL</span>
+              <span id="b62-url-preview" class="mono font-bold text-emerald-600 dark:text-emerald-400">https://tiny.ly/21</span>
+            </div>
+            <div class="pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div class="text-[11px] font-semibold text-slate-500 mb-1">Division Remainders (Standard 0-9, a-z, A-Z):</div>
+              <div id="b62-steps" class="text-xs mono text-slate-700 dark:text-slate-300 space-y-0.5 max-h-36 overflow-y-auto"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Factual Correction & Capacity -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 border border-indigo-200 dark:border-indigo-500/30 p-5 space-y-2 text-sm">
+            <div class="font-bold text-indigo-800 dark:text-indigo-300 flex items-center gap-2">
+              <span>🔍</span> Factual Correction on Notes
+            </div>
+            <p class="text-xs leading-relaxed text-indigo-900/90 dark:text-indigo-200">
+              In Part 1 of your notes, <code class="mono font-bold">125</code> was shown converting to <code class="mono font-bold">cb</code>. Using the standard Base62 alphabet (<code class="mono">0–9 = 0–9</code>, <code class="mono">a–z = 10–35</code>, <code class="mono">A–Z = 36–61</code>):
+            </p>
+            <ul class="text-xs mono text-indigo-900 dark:text-indigo-200 space-y-1 pl-4 list-disc">
+              <li>125 &divide; 62 = 2 remainder <strong>1</strong> (&rarr; <code class="font-bold">'1'</code>)</li>
+              <li>2 &divide; 62 = 0 remainder <strong>2</strong> (&rarr; <code class="font-bold">'2'</code>)</li>
+              <li>Result: <strong>tiny.ly/21</strong></li>
+            </ul>
+            <p class="text-[11px] text-indigo-800/80 dark:text-indigo-300/80 pt-1">
+              (To get <code class="mono">cb</code>, the ID with standard ordering would be 12&times;62 + 11 = <strong>755</strong>.)
+            </p>
+          </div>
+
+          <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-2">
+            <div class="font-bold text-sm">Keyspace Capacity</div>
+            <div class="text-xs mono space-y-1.5 text-slate-600 dark:text-slate-300">
+              <div class="flex justify-between"><span>6 chars (62<sup>6</sup>)</span><span class="font-bold">56.8 Billion URLs</span></div>
+              <div class="flex justify-between"><span>7 chars (62<sup>7</sup>)</span><span class="font-bold text-emerald-600 dark:text-emerald-400">3.52 Trillion URLs</span></div>
+              <div class="flex justify-between"><span>8 chars (62<sup>8</sup>)</span><span class="font-bold">218 Trillion URLs</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. SNOWFLAKE 64-BIT ID GENERATOR -->
+    <section id="snowflake" class="scroll-mt-24 space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Section 05</span>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Snowflake 64-Bit ID Simulator</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">When multiple stateless app servers scale horizontally, Auto Increment fails. Snowflake generates globally unique 64-bit IDs with zero central coordinator.</p>
+      </div>
+
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6">
+        <!-- Bit Allocation Bar -->
+        <div class="space-y-2">
+          <div class="flex justify-between text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <span>MSB (Bit 63)</span>
+            <span>64-Bit Signed Long Integer</span>
+            <span>LSB (Bit 0)</span>
+          </div>
+          <div class="flex flex-col sm:flex-row rounded-2xl overflow-hidden border border-slate-300 dark:border-slate-700 text-white text-xs font-semibold">
+            <div class="bg-slate-500 p-3 sm:w-[8%] flex flex-col justify-center items-center text-center">
+              <span class="text-[10px] opacity-80">1 bit</span>
+              <span>Sign</span>
+              <span id="sf-bit-sign" class="mono mt-1 text-[11px] bg-black/20 px-1.5 py-0.5 rounded">0</span>
+            </div>
+            <div class="bg-indigo-600 p-3 sm:w-[50%] flex flex-col justify-center items-center text-center border-t sm:border-t-0 sm:border-l border-white/20">
+              <span class="text-[10px] opacity-80">41 bits (~69 years)</span>
+              <span>Timestamp (ms &minus; custom epoch)</span>
+              <span id="sf-bit-ts" class="mono mt-1 text-[11px] bg-black/20 px-2 py-0.5 rounded truncate max-w-full">0</span>
+            </div>
+            <div class="bg-emerald-600 p-3 sm:w-[20%] flex flex-col justify-center items-center text-center border-t sm:border-t-0 sm:border-l border-white/20">
+              <span class="text-[10px] opacity-80">10 bits (1,024 max)</span>
+              <span>Machine ID</span>
+              <span id="sf-bit-machine" class="mono mt-1 text-[11px] bg-black/20 px-2 py-0.5 rounded">42</span>
+            </div>
+            <div class="bg-amber-500 p-3 sm:w-[22%] flex flex-col justify-center items-center text-center border-t sm:border-t-0 sm:border-l border-white/20">
+              <span class="text-[10px] opacity-90">12 bits (4,096 / ms)</span>
+              <span>Sequence #</span>
+              <span id="sf-bit-seq" class="mono mt-1 text-[11px] bg-black/20 px-2 py-0.5 rounded">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="flex flex-wrap items-center gap-3">
+          <button onclick="sfGenerate(false)" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+            + Generate ID (Same ms)
+          </button>
+          <button onclick="sfGenerate(true)" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+            &raquo; Advance 1 ms
+          </button>
+          <button onclick="sfExhaust()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+            ⚡ Exhaust Sequence (4095 &rarr; Wait)
+          </button>
+          <button onclick="sfRollback()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+            ⏪ Simulate Clock Rollback
+          </button>
+        </div>
+
+        <!-- Live Output & Log -->
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5">
+            <div class="text-xs font-semibold text-slate-500">Generated 64-bit Snowflake ID</div>
+            <div id="sf-output-id" class="mono text-lg sm:text-xl font-bold text-indigo-600 dark:text-indigo-400 break-all">—</div>
+            <div class="text-xs text-slate-500">Base62 Short Code: <span id="sf-output-b62" class="mono font-bold text-emerald-600 dark:text-emerald-400">—</span></div>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5">
+            <div class="text-xs font-semibold text-slate-500">Generator Status / Event Log</div>
+            <div id="sf-log" class="text-xs mono text-slate-700 dark:text-slate-300">Ready. Click a button above to simulate ID generation.</div>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          <strong>Scaling Beyond 1,024 Servers:</strong> Either reallocate bits (e.g., 39-bit Timestamp, 13-bit Machine ID = 8,192 servers, 12-bit Sequence) or split Machine ID into <strong>Region ID + Datacenter ID + Worker ID</strong>.
+        </p>
+      </div>
+    </section>
+
+    <!-- 6. SHARDING: MODULO VS CONSISTENT HASHING -->
+    <section id="sharding" class="scroll-mt-24 space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Section 06</span>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Sharding: Modulo Hashing vs. Consistent Hashing</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Watch what happens to your data when you add a 5th shard. Naive <code class="mono bg-slate-200/70 dark:bg-slate-800 px-1.5 py-0.5 rounded">ID % N</code> causes a massive migration storm.</p>
+      </div>
+
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-500">Number of Shards:</span>
+            <button id="shard-btn-4" onclick="setShards(4)" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition">4 Shards</button>
+            <button id="shard-btn-5" onclick="setShards(5)" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">5 Shards (+1 Node)</button>
+          </div>
+          <div id="shard-summary" class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Showing baseline distribution across 4 shards.
+          </div>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-6">
+          <!-- Modulo Panel -->
+          <div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm">Modulo Hashing (<code class="mono">ID % N</code>)</h3>
+              <span id="mod-moved-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800">0 moved</span>
+            </div>
+            <div id="modulo-grid" class="grid grid-cols-2 gap-2 text-xs mono"></div>
+          </div>
+
+          <!-- Consistent Hashing Panel -->
+          <div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm">Consistent Hashing Ring</h3>
+              <span id="ch-moved-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">0 moved</span>
+            </div>
+            <div class="flex justify-center">
+              <svg id="ch-ring-svg" viewBox="0 0 260 220" class="w-full max-w-[260px] h-auto"></svg>
+            </div>
+            <p class="text-[11px] text-slate-500 text-center">Virtual nodes help spread keys evenly so no single shard becomes a hotspot.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. BONUS INTERVIEW TOPICS & NUANCES -->
+    <section id="nuances" class="scroll-mt-24 space-y-6">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Section 07</span>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Deep-Dive Nuances &amp; Bonus Interview Topics</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Bring these up proactively to stand out as a senior backend engineer.</p>
+      </div>
+
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-2.5">
+          <div class="text-xl">🌸</div>
+          <h3 class="font-bold text-sm">Bloom Filter</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            A probabilistic bit-array used in memory to check if a long URL or custom alias <em>definitely doesn't exist</em> before hitting SQL. Drastically reduces wasted DB lookups.
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-2.5">
+          <div class="text-xl">🔁</div>
+          <h3 class="font-bold text-sm">Duplicate URLs &amp; Privacy</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            Returning the same short URL for a duplicate long URL saves space, but leaks user click counts across accounts. Production services often generate unique links per user/request.
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-2.5">
+          <div class="text-xl">🛡️</div>
+          <h3 class="font-bold text-sm">Security &amp; Scraping</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            Sequential Base62 IDs are enumerable—attackers can scrape every URL. Fix with a <strong>shuffled Base62 alphabet</strong> or Hashids, plus <strong>Rate Limiting</strong> (Token Bucket) and malware scanning.
+          </p>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-2.5">
+          <div class="text-xl">🔥</div>
+          <h3 class="font-bold text-sm">Hot Keys &amp; Eviction</h3>
+          <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+            Viral links (e.g., <code class="mono">tiny.ly/openai</code>) can hammer one Redis shard. Combine <strong>LRU + TTL</strong> eviction with a small in-memory <strong>L1 local cache</strong> on each app server.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. INTERVIEW STRATEGY -->
+    <section id="strategy" class="scroll-mt-24 space-y-6 pb-8">
+      <div>
+        <span class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Section 08</span>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Golden Interview Strategy</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Never name-drop a technology without stating the bottleneck it solves. Use: <strong>Problem &rarr; Bottleneck &rarr; Solution &rarr; Trade-off</strong>.</p>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-4">
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+          <div class="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wide">❌ Junior Phrasing</div>
+          <p class="text-sm text-slate-600 dark:text-slate-300 italic">"I'll put Redis in front of the database and add Kafka for analytics."</p>
+        </div>
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/40 p-5 space-y-3">
+          <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">✅ Senior Phrasing</div>
+          <p class="text-sm text-slate-700 dark:text-slate-200">"Our system is 10:1 read-heavy, and repeated DB reads are becoming the bottleneck. I'll add Redis using the <strong>Cache-Aside pattern</strong> for low latency. Since analytics isn't in the critical path, I'll publish click events asynchronously via <strong>Kafka</strong> so users never wait."</p>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+          <div class="text-xs font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wide">❌ Junior Phrasing</div>
+          <p class="text-sm text-slate-600 dark:text-slate-300 italic">"I'll use Snowflake IDs and shard with consistent hashing from day one."</p>
+        </div>
+        <div class="rounded-2xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-500/40 p-5 space-y-3">
+          <div class="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wide">✅ Senior Phrasing</div>
+          <p class="text-sm text-slate-700 dark:text-slate-200">"For a single server, auto-increment works. Once we scale horizontally to multiple stateless app servers for 500M writes/day, we need globally unique IDs without coordination—so I'll introduce <strong>Snowflake</strong>. As storage grows past a single node, we shard using a <strong>Database Router</strong> and adopt <strong>Consistent Hashing</strong> to avoid massive key migrations."</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-200 dark:border-slate-800 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+    URL Shortener System Design Interactive Study Guide &bull; Built for interview mastery.
+  </footer>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    // =========================================================================
+    // 1. THEME TOGGLE & READING PROGRESS BAR
+    // =========================================================================
+    const htmlEl = document.documentElement;
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
+    const themeLabel = document.getElementById('theme-label');
+
+    function applyTheme(dark) {
+      if (dark) {
+        htmlEl.classList.add('dark');
+        themeIcon.textContent = '☀️';
+        themeLabel.textContent = 'Light';
+      } else {
+        htmlEl.classList.remove('dark');
+        themeIcon.textContent = '🌙';
+        themeLabel.textContent = 'Dark';
+      }
+    }
+
+    // Default to dark if system prefers it
+    let isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    applyTheme(isDark);
+
+    themeToggle.addEventListener('click', () => {
+      isDark = !isDark;
+      applyTheme(isDark);
+    });
+
+    window.addEventListener('scroll', () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? (scrollTop / docHeight) * 100 : 0;
+      document.getElementById('progress-bar').style.width = `${pct}%`;
+    });
+
+    // =========================================================================
+    // 2. EVOLUTIONARY ARCHITECTURE VISUALIZER (5 STAGES)
+    // =========================================================================
+    const stagesData = {
+      1: {
+        title: "Stage 1: Initial MVP",
+        bottleneck: "Simple single-server setup. Works for early traction, but every redirect runs a SELECT on one SQL database.",
+        solution: "Client → Load Balancer → URL Service → SQL DB. Uses Auto-Increment ID + Base62 encoding.",
+        tradeoff: "Zero redundancy on the database. At 100M reads/day (~1,157 RPS), the single SQL DB quickly becomes the bottleneck.",
+        svg: `
+          <svg viewBox="0 0 760 220" class="w-full max-w-[760px] h-auto">
+            <defs>
+              <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6366f1"/></marker>
+            </defs>
+            <!-- Edges -->
+            <line x1="130" y1="110" x2="210" y2="110" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-indigo)"/>
+            <line x1="330" y1="110" x2="410" y2="110" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-indigo)"/>
+            <line x1="540" y1="110" x2="620" y2="110" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-indigo)"/>
+            <!-- Nodes -->
+            <rect x="20" y="80" width="110" height="60" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+            <text x="75" y="114" text-anchor="middle" font-size="13" font-weight="700" fill="#312e81">Client</text>
+
+            <rect x="210" y="80" width="120" height="60" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+            <text x="270" y="114" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">Load Balancer</text>
+
+            <rect x="410" y="80" width="130" height="60" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="2" class="active-node"/>
+            <text x="475" y="106" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">URL Service</text>
+            <text x="475" y="124" text-anchor="middle" font-size="10" fill="#047857">Base62 + ID</text>
+
+            <rect x="620" y="75" width="120" height="70" rx="14" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+            <text x="680" y="105" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">SQL DB</text>
+            <text x="680" y="123" text-anchor="middle" font-size="10" fill="#b45309">Single Node</text>
+          </svg>
+        `
+      },
+      2: {
+        title: "Stage 2: Read Optimization (Primary + Replicas)",
+        bottleneck: "100M redirects/day overwhelm the single database. Read traffic is 10× higher than write traffic.",
+        solution: "Separate writes (Primary DB) from reads (Read Replicas). Replicate data asynchronously from Primary to Replicas.",
+        tradeoff: "Slight replication lag possible (a newly created URL might briefly return 404 on a replica). Replicas still overload at 1B+ reads/day.",
+        svg: `
+          <svg viewBox="0 0 760 240" class="w-full max-w-[760px] h-auto">
+            <defs>
+              <marker id="arrow-i2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6366f1"/></marker>
+              <marker id="arrow-e2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/></marker>
+            </defs>
+            <line x1="120" y1="120" x2="195" y2="120" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-i2)"/>
+            <line x1="315" y1="120" x2="385" y2="120" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-i2)"/>
+            <path d="M 515 105 C 555 105, 555 60, 595 60" fill="none" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-i2)"/>
+            <path d="M 515 135 C 555 135, 555 170, 595 170" fill="none" stroke="#10b981" stroke-width="2.5" class="flow-line-fast" marker-end="url(#arrow-e2)"/>
+            <line x1="655" y1="90" x2="655" y2="135" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 4"/>
+            <text x="698" y="116" font-size="10" fill="#64748b" font-weight="600">Replicate</text>
+
+            <rect x="15" y="90" width="105" height="60" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+            <text x="67" y="124" text-anchor="middle" font-size="13" font-weight="700" fill="#312e81">Client</text>
+
+            <rect x="195" y="90" width="120" height="60" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+            <text x="255" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">Load Balancer</text>
+
+            <rect x="385" y="90" width="130" height="60" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="2" class="active-node"/>
+            <text x="450" y="124" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">URL Service</text>
+
+            <rect x="595" y="30" width="125" height="60" rx="14" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+            <text x="657" y="56" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">Primary DB</text>
+            <text x="657" y="73" text-anchor="middle" font-size="10" fill="#b45309">Writes Only</text>
+
+            <rect x="595" y="140" width="125" height="65" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+            <text x="657" y="168" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">Read Replicas</text>
+            <text x="657" y="185" text-anchor="middle" font-size="10" fill="#047857">10x Reads</text>
+          </svg>
+        `
+      },
+      3: {
+        title: "Stage 3: Redis Cache (Cache-Aside Pattern)",
+        bottleneck: "Hot links like tiny.ly/openai trigger 100,000+ clicks/hour, repeatedly querying SQL for the exact same URL.",
+        solution: "Introduce Redis in front of SQL using Cache-Aside. On Cache Hit → return immediately. On Miss → read SQL, populate Redis, redirect.",
+        tradeoff: "If Redis crashes, traffic falls back to SQL (graceful degradation), spiking DB load. Production uses a Redis Cluster + replicated DB.",
+        svg: `
+          <svg viewBox="0 0 760 250" class="w-full max-w-[760px] h-auto">
+            <defs>
+              <marker id="arrow-i3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6366f1"/></marker>
+              <marker id="arrow-e3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/></marker>
+            </defs>
+            <line x1="120" y1="125" x2="195" y2="125" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-i3)"/>
+            <line x1="315" y1="125" x2="385" y2="125" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-i3)"/>
+            <path d="M 515 110 C 550 110, 550 65, 595 65" fill="none" stroke="#10b981" stroke-width="3" class="flow-line-fast" marker-end="url(#arrow-e3)"/>
+            <text x="548" y="55" font-size="10" fill="#059669" font-weight="700">Hit (&lt;1ms)</text>
+            <path d="M 515 140 C 550 140, 550 180, 595 180" fill="none" stroke="#6366f1" stroke-width="2" class="flow-line-slow" marker-end="url(#arrow-i3)"/>
+            <text x="530" y="196" font-size="10" fill="#4f46e5" font-weight="600">Cache Miss</text>
+
+            <rect x="15" y="95" width="105" height="60" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+            <text x="67" y="129" text-anchor="middle" font-size="13" font-weight="700" fill="#312e81">Client</text>
+
+            <rect x="195" y="95" width="120" height="60" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+            <text x="255" y="129" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">Load Balancer</text>
+
+            <rect x="385" y="95" width="130" height="60" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="2" class="active-node"/>
+            <text x="450" y="129" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">URL Service</text>
+
+            <rect x="595" y="35" width="135" height="62" rx="14" fill="#fef2f2" stroke="#ef4444" stroke-width="2"/>
+            <text x="662" y="63" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">Redis Cache</text>
+            <text x="662" y="80" text-anchor="middle" font-size="10" fill="#b91c1c">Cache-Aside + TTL</text>
+
+            <rect x="595" y="148" width="135" height="62" rx="14" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+            <text x="662" y="176" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">SQL DB</text>
+            <text x="662" y="193" text-anchor="middle" font-size="10" fill="#b45309">Source of Truth</text>
+          </svg>
+        `
+      },
+      4: {
+        title: "Stage 4: Async Analytics via Kafka",
+        bottleneck: "Updating click counts, browser, and country synchronously slows down every redirect.",
+        solution: "Redirect the user immediately (HTTP 302). Publish click events asynchronously to Kafka → Analytics Consumer → Analytics DB.",
+        tradeoff: "If Kafka is down, redirects NEVER stop (analytics is secondary). Buffer locally or retry when Kafka recovers.",
+        svg: `
+          <svg viewBox="0 0 760 280" class="w-full max-w-[760px] h-auto">
+            <defs>
+              <marker id="arrow-i4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6366f1"/></marker>
+              <marker id="arrow-e4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/></marker>
+              <marker id="arrow-a4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/></marker>
+            </defs>
+            <line x1="110" y1="100" x2="175" y2="100" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-i4)"/>
+            <line x1="285" y1="100" x2="350" y2="100" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-i4)"/>
+            <line x1="480" y1="80" x2="575" y2="55" stroke="#10b981" stroke-width="2.5" class="flow-line-fast" marker-end="url(#arrow-e4)"/>
+            <line x1="480" y1="115" x2="575" y2="140" stroke="#6366f1" stroke-width="2" class="flow-line-slow" marker-end="url(#arrow-i4)"/>
+            <!-- Async Kafka Path -->
+            <line x1="415" y1="135" x2="415" y2="205" stroke="#f59e0b" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-a4)"/>
+            <line x1="480" y1="230" x2="540" y2="230" stroke="#f59e0b" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-a4)"/>
+            <line x1="650" y1="230" x2="680" y2="230" stroke="#f59e0b" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-a4)"/>
+            <text x="355" y="180" font-size="10" fill="#d97706" font-weight="700">Async Event</text>
+
+            <rect x="15" y="70" width="95" height="60" rx="14" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+            <text x="62" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="#312e81">Client</text>
+
+            <rect x="175" y="70" width="110" height="60" rx="14" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+            <text x="230" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="#1e293b">LB</text>
+
+            <rect x="350" y="70" width="130" height="65" rx="14" fill="#ecfdf5" stroke="#10b981" stroke-width="2" class="active-node"/>
+            <text x="415" y="99" text-anchor="middle" font-size="12" font-weight="700" fill="#065f46">URL Service</text>
+            <text x="415" y="116" text-anchor="middle" font-size="10" fill="#047857">HTTP 302</text>
+
+            <rect x="575" y="25" width="140" height="55" rx="14" fill="#fef2f2" stroke="#ef4444" stroke-width="2"/>
+            <text x="645" y="57" text-anchor="middle" font-size="12" font-weight="700" fill="#991b1b">Redis Cache</text>
+
+            <rect x="575" y="110" width="140" height="55" rx="14" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+            <text x="645" y="142" text-anchor="middle" font-size="12" font-weight="700" fill="#9a3412">SQL DB</text>
+
+            <rect x="350" y="205" width="130" height="50" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+            <text x="415" y="234" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">Kafka</text>
+
+            <rect x="540" y="205" width="110" height="50" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+            <text x="595" y="234" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">Consumer</text>
+
+            <rect x="680" y="205" width="70" height="50" rx="12" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+            <text x="715" y="234" text-anchor="middle" font-size="10" font-weight="700" fill="#312e81">OLAP DB</text>
+          </svg>
+        `
+      },
+      5: {
+        title: "Stage 5: Distributed Production Scale (5B Redirects/Day)",
+        bottleneck: "1 app server cannot handle 500M writes/day + 5B reads/day, and 2B+ URLs outgrow a single DB.",
+        solution: "Horizontal stateless URL Services + Snowflake ID Generator + Redis Cluster + Database Router + Sharded DBs (Consistent Hashing) + Kafka Cluster.",
+        tradeoff: "Higher operational complexity (clock sync for Snowflake, shard rebalancing, cluster monitoring). Worth it for global hyper-scale.",
+        svg: `
+          <svg viewBox="0 0 760 280" class="w-full max-w-[760px] h-auto">
+            <defs>
+              <marker id="arrow-i5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#6366f1"/></marker>
+              <marker id="arrow-e5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/></marker>
+              <marker id="arrow-a5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/></marker>
+            </defs>
+            <!-- Edges -->
+            <line x1="95" y1="135" x2="145" y2="135" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-i5)"/>
+            <path d="M 225 135 L 265 65" fill="none" stroke="#6366f1" stroke-width="2" class="flow-line"/>
+            <path d="M 225 135 L 265 135" fill="none" stroke="#6366f1" stroke-width="2" class="flow-line"/>
+            <path d="M 225 135 L 265 205" fill="none" stroke="#6366f1" stroke-width="2" class="flow-line"/>
+            <!-- To Redis / Kafka / Router -->
+            <path d="M 385 65 L 445 65" fill="none" stroke="#10b981" stroke-width="2.5" class="flow-line-fast" marker-end="url(#arrow-e5)"/>
+            <path d="M 385 135 L 445 135" fill="none" stroke="#6366f1" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-i5)"/>
+            <path d="M 385 205 L 445 215" fill="none" stroke="#f59e0b" stroke-width="2.5" class="flow-line" marker-end="url(#arrow-a5)"/>
+            <!-- Router to Shards -->
+            <path d="M 565 135 L 620 95" fill="none" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow-i5)"/>
+            <path d="M 565 135 L 620 135" fill="none" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow-i5)"/>
+            <path d="M 565 135 L 620 175" fill="none" stroke="#6366f1" stroke-width="2" marker-end="url(#arrow-i5)"/>
+
+            <rect x="15" y="110" width="80" height="50" rx="12" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+            <text x="55" y="139" text-anchor="middle" font-size="11" font-weight="700" fill="#312e81">Clients</text>
+
+            <rect x="145" y="110" width="80" height="50" rx="12" fill="#f8fafc" stroke="#64748b" stroke-width="2"/>
+            <text x="185" y="139" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">LB</text>
+
+            <!-- Stateless App Servers -->
+            <rect x="265" y="40" width="120" height="46" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+            <text x="325" y="61" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">URL Svc-1</text>
+            <text x="325" y="76" text-anchor="middle" font-size="9" fill="#047857">Snowflake W=1</text>
+
+            <rect x="265" y="112" width="120" height="46" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="2" class="active-node"/>
+            <text x="325" y="133" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">URL Svc-2</text>
+            <text x="325" y="148" text-anchor="middle" font-size="9" fill="#047857">Snowflake W=2</text>
+
+            <rect x="265" y="182" width="120" height="46" rx="10" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+            <text x="325" y="203" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">URL Svc-3</text>
+            <text x="325" y="218" text-anchor="middle" font-size="9" fill="#047857">Snowflake W=3</text>
+
+            <!-- Middle Tier -->
+            <rect x="445" y="38" width="120" height="50" rx="12" fill="#fef2f2" stroke="#ef4444" stroke-width="2"/>
+            <text x="505" y="67" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">Redis Cluster</text>
+
+            <rect x="445" y="110" width="120" height="50" rx="12" fill="#eef2ff" stroke="#6366f1" stroke-width="2"/>
+            <text x="505" y="132" text-anchor="middle" font-size="11" font-weight="700" fill="#312e81">DB Router</text>
+            <text x="505" y="147" text-anchor="middle" font-size="9" fill="#4338ca">Consistent Hash</text>
+
+            <rect x="445" y="190" width="120" height="50" rx="12" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+            <text x="505" y="219" text-anchor="middle" font-size="11" font-weight="700" fill="#92400e">Kafka Cluster</text>
+
+            <!-- Shards -->
+            <rect x="620" y="75" width="110" height="32" rx="8" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+            <text x="675" y="95" text-anchor="middle" font-size="10" font-weight="700" fill="#9a3412">Shard-1</text>
+
+            <rect x="620" y="119" width="110" height="32" rx="8" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+            <text x="675" y="139" text-anchor="middle" font-size="10" font-weight="700" fill="#9a3412">Shard-2</text>
+
+            <rect x="620" y="163" width="110" height="32" rx="8" fill="#fff7ed" stroke="#f59e0b" stroke-width="2"/>
+            <text x="675" y="183" text-anchor="middle" font-size="10" font-weight="700" fill="#9a3412">Shard-3 .. N</text>
+          </svg>
+        `
+      }
+    };
+
+    function renderStage(stageNum) {
+      const data = stagesData[stageNum];
+      document.getElementById('arch-svg-wrapper').innerHTML = data.svg;
+      document.getElementById('stage-details').innerHTML = `
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">Bottleneck / Problem</div>
+          <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">${data.bottleneck}</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Solution (${data.title})</div>
+          <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">${data.solution}</p>
+        </div>
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">Trade-off / Next Step</div>
+          <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">${data.tradeoff}</p>
+        </div>
+      `;
+
+      document.querySelectorAll('.stage-tab').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.stage) === Number(stageNum));
+      });
+    }
+
+    document.querySelectorAll('.stage-tab').forEach(btn => {
+      btn.addEventListener('click', () => renderStage(btn.dataset.stage));
+    });
+    renderStage(1);
+
+    // =========================================================================
+    // 3. BASE62 ENCODER / DECODER
+    // =========================================================================
+    const ALPHABET = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+    const b62DecInput = document.getElementById('b62-decimal');
+    const b62StrInput = document.getElementById('b62-string');
+    const b62UrlPreview = document.getElementById('b62-url-preview');
+    const b62Steps = document.getElementById('b62-steps');
+
+    function encodeBase62(num) {
+      let n = BigInt(num);
+      if (n === 0n) return { str: '0', steps: ['0 ÷ 62 = 0 rem 0 → "0"'] };
+      const steps = [];
+      let res = '';
+      while (n > 0n) {
+        const rem = Number(n % 62n);
+        const quot = n / 62n;
+        steps.push(`${n.toString()} ÷ 62 = ${quot.toString()} rem ${rem} → "${ALPHABET[rem]}"`);
+        res = ALPHABET[rem] + res;
+        n = quot;
+      }
+      return { str: res, steps };
+    }
+
+    function decodeBase62(str) {
+      let total = 0n;
+      for (const ch of str) {
+        const idx = ALPHABET.indexOf(ch);
+        if (idx === -1) return null;
+        total = total * 62n + BigInt(idx);
+      }
+      return total;
+    }
+
+    function updateFromDecimal() {
+      const raw = b62DecInput.value.trim();
+      if (!raw || Number(raw) < 0) return;
+      try {
+        const { str, steps } = encodeBase62(raw);
+        b62StrInput.value = str;
+        b62UrlPreview.textContent = `https://tiny.ly/${str}`;
+        b62Steps.innerHTML = steps.map(s => `<div>${s}</div>`).join('');
+      } catch (e) {}
+    }
+
+    function updateFromString() {
+      const raw = b62StrInput.value.trim();
+      if (!raw) return;
+      const dec = decodeBase62(raw);
+      if (dec === null) {
+        b62Steps.innerHTML = '<div class="text-rose-500">Invalid Base62 character. Use 0-9, a-z, A-Z.</div>';
+        return;
+      }
+      b62DecInput.value = dec.toString();
+      b62UrlPreview.textContent = `https://tiny.ly/${raw}`;
+      const { steps } = encodeBase62(dec);
+      b62Steps.innerHTML = steps.map(s => `<div>${s}</div>`).join('');
+    }
+
+    window.setBase62Demo = function(val) {
+      b62DecInput.value = val;
+      updateFromDecimal();
+    };
+
+    b62DecInput.addEventListener('input', updateFromDecimal);
+    b62StrInput.addEventListener('input', updateFromString);
+    updateFromDecimal();
+
+    // =========================================================================
+    // 4. SNOWFLAKE 64-BIT ID SIMULATOR
+    // =========================================================================
+    const CUSTOM_EPOCH = 1704067200000n; // Jan 1, 2024 UTC
+    let sfLastTs = BigInt(Date.now()) - CUSTOM_EPOCH;
+    let sfMachineId = 42n;
+    let sfSeq = 0n;
+
+    function sfRender(message, isError = false) {
+      const id = (sfLastTs << 22n) | (sfMachineId << 12n) | sfSeq;
+      document.getElementById('sf-bit-ts').textContent = sfLastTs.toString();
+      document.getElementById('sf-bit-machine').textContent = sfMachineId.toString();
+      document.getElementById('sf-bit-seq').textContent = sfSeq.toString();
+      document.getElementById('sf-output-id').textContent = id.toString();
+      document.getElementById('sf-output-b62').textContent = encodeBase62(id).str;
+
+      const logEl = document.getElementById('sf-log');
+      logEl.textContent = message;
+      logEl.className = `text-xs mono ${isError ? 'text-rose-600 dark:text-rose-400 font-semibold' : 'text-slate-700 dark:text-slate-300'}`;
+    }
+
+    window.sfGenerate = function(advanceMs) {
+      if (advanceMs) {
+        sfLastTs += 1n;
+        sfSeq = 0n;
+        sfRender(`Advanced timestamp to ${sfLastTs}ms. Sequence reset to 0.`);
+      } else {
+        if (sfSeq >= 4095n) {
+          sfLastTs += 1n;
+          sfSeq = 0n;
+          sfRender(`Sequence exhausted (4095)! Waited until next ms (${sfLastTs}) and reset sequence to 0.`);
+        } else {
+          sfSeq += 1n;
+          sfRender(`Generated ID in same ms (${sfLastTs}). Sequence incremented to ${sfSeq}.`);
+        }
+      }
+    };
+
+    window.sfExhaust = function() {
+      sfSeq = 4095n;
+      sfRender(`Sequence hit max (4095) at ms=${sfLastTs}. Click "+ Generate ID" to trigger wait-for-next-ms!`);
+    };
+
+    window.sfRollback = function() {
+      sfRender(`⚠️ CLOCK ROLLBACK DETECTED! currentTimestamp (${sfLastTs - 5n}) < lastTimestamp (${sfLastTs}). Refusing to generate duplicate ID — waiting for clock to catch up.`, true);
+    };
+
+    sfRender('Initialized Machine ID=42. Ready to generate globally unique 64-bit IDs.');
+
+    // =========================================================================
+    // 5. SHARDING: MODULO VS CONSISTENT HASHING
+    // =========================================================================
+    const sampleKeys = [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112];
+    const keyAngles = sampleKeys.map((k) => ({ key: k, angle: ((k * 47) % 360) }));
+    const shardNodes4 = [
+      { id: 0, label: 'Sh-0', angle: 0, color: '#6366f1' },
+      { id: 1, label: 'Sh-1', angle: 90, color: '#10b981' },
+      { id: 2, label: 'Sh-2', angle: 180, color: '#f59e0b' },
+      { id: 3, label: 'Sh-3', angle: 270, color: '#ef4444' }
+    ];
+    const shardNodes5 = [
+      ...shardNodes4,
+      { id: 4, label: 'Sh-4', angle: 45, color: '#0ea5e9' }
+    ];
+
+    function findConsistentShard(angle, nodes) {
+      const sorted = [...nodes].sort((a, b) => a.angle - b.angle);
+      for (const n of sorted) {
+        if (angle <= n.angle) return n.id;
+      }
+      return sorted[0].id;
+    }
+
+    window.setShards = function(count) {
+      document.getElementById('shard-btn-4').className = count === 4
+        ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition'
+        : 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition';
+      document.getElementById('shard-btn-5').className = count === 5
+        ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white transition'
+        : 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition';
+
+      // Modulo Grid
+      let modMoved = 0;
+      const modHtml = sampleKeys.map(k => {
+        const oldShard = k % 4;
+        const newShard = k % count;
+        const changed = count === 5 && oldShard !== newShard;
+        if (changed) modMoved++;
+        return `<div class="p-2 rounded-lg border ${changed ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-300 dark:border-rose-500/40 text-rose-700 dark:text-rose-300' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'} flex justify-between">
+          <span>ID:${k}</span>
+          <span class="font-bold">Sh-${newShard}${changed ? ' ⇄' : ''}</span>
+        </div>`;
+      }).join('');
+      document.getElementById('modulo-grid').innerHTML = modHtml;
+      document.getElementById('mod-moved-badge').textContent = `${modMoved}/${sampleKeys.length} moved`;
+      document.getElementById('mod-moved-badge').className = modMoved > 0
+        ? 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+        : 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800';
+
+      // Consistent Hashing Ring SVG
+      const nodes = count === 4 ? shardNodes4 : shardNodes5;
+      let chMoved = 0;
+      const cx = 130, cy = 110, r = 78;
+
+      let svg = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 4"/>`;
+      // Draw keys
+      keyAngles.forEach(({ key, angle }) => {
+        const oldId = findConsistentShard(angle, shardNodes4);
+        const newId = findConsistentShard(angle, nodes);
+        const moved = count === 5 && oldId !== newId;
+        if (moved) chMoved++;
+        const rad = (angle - 90) * Math.PI / 180;
+        const x = cx + (r - 12) * Math.cos(rad);
+        const y = cy + (r - 12) * Math.sin(rad);
+        svg += `<circle cx="${x}" cy="${y}" r="${moved ? 4.5 : 3}" fill="${moved ? '#f43f5e' : '#64748b'}"/>`;
+      });
+      // Draw shard nodes
+      nodes.forEach(n => {
+        const rad = (n.angle - 90) * Math.PI / 180;
+        const x = cx + r * Math.cos(rad);
+        const y = cy + r * Math.sin(rad);
+        const lx = cx + (r + 22) * Math.cos(rad);
+        const ly = cy + (r + 22) * Math.sin(rad) + 4;
+        svg += `<circle cx="${x}" cy="${y}" r="8" fill="${n.color}" stroke="#ffffff" stroke-width="2"/>`;
+        svg += `<text x="${lx}" y="${ly}" text-anchor="middle" font-size="10" font-weight="700" fill="${n.color}">${n.label}</text>`;
+      });
+      document.getElementById('ch-ring-svg').innerHTML = svg;
+      document.getElementById('ch-moved-badge').textContent = `${chMoved}/${sampleKeys.length} moved`;
+
+      document.getElementById('shard-summary').textContent = count === 4
+        ? 'Showing baseline distribution across 4 shards.'
+        : `Adding Sh-4 moved ${modMoved} keys with Modulo vs only ${chMoved} keys with Consistent Hashing!`;
+    };
+    setShards(4);
+  </script>
+</body>
+</html>
